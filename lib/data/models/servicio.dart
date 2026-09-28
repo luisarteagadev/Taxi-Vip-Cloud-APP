@@ -1,41 +1,63 @@
-/// Servicio de la bolsa, tal como lo devuelve `GET /conductor/bolsa`.
-///
-/// Solo trae datos del viaje y lo que recibe el conductor: ni el pasajero ni
-/// la tarifa que paga el cliente. Todos salvo `id` son opcionales porque la
-/// central puede dejarlos vacíos.
+/// Servicio del conductor para las listas: sus asignados (Servicios) y sus
+/// servicios pasados (Historial). Nunca trae el pasajero ni la tarifa que
+/// paga el cliente. Todos salvo `id` son opcionales porque la central puede
+/// dejarlos vacíos.
 class Servicio {
   const Servicio({
     required this.id,
+    this.estado,
     this.tipoServicio,
     this.fechaHoraRecojo,
-    this.programado = false,
+    this.terminadoEn,
     this.tipoVehiculo,
     this.origen,
     this.destino,
     this.pagoConductor,
     this.medioPago,
-    this.haciaRecojo,
   });
 
-  factory Servicio.fromMap(Map<String, dynamic> map) {
-    final fecha = map['fecha_hora'];
+  /// Desde el backend (`GET /conductor/historial`), que sí trae lo que
+  /// recibió el conductor.
+  factory Servicio.fromMap(Map<String, dynamic> map) => Servicio(
+    id: map['id'].toString(),
+    estado: map['estado']?.toString(),
+    tipoServicio: map['tipo_servicio']?.toString(),
+    fechaHoraRecojo: _fecha(map['fecha_hora']),
+    terminadoEn: _fecha(map['terminado_en']),
+    tipoVehiculo: map['tipo_vehiculo']?.toString(),
+    origen: Parada.fromMap(map['origen']),
+    destino: Parada.fromMap(map['destino']),
+    pagoConductor: _toDouble(map['pago_conductor']),
+    medioPago: map['medio_pago']?.toString(),
+  );
+
+  /// Desde una fila de `servicios` en Supabase (la RLS del conductor le deja
+  /// leer los que aceptó, migración 23). Sin pago: no puede leer `pagos`.
+  factory Servicio.fromRow(Map<String, dynamic> row) {
     return Servicio(
-      id: map['id'].toString(),
-      tipoServicio: map['tipo_servicio']?.toString(),
-      fechaHoraRecojo: fecha == null
-          ? null
-          : DateTime.tryParse(fecha.toString())?.toLocal(),
-      programado: map['programado'] == true,
-      tipoVehiculo: map['tipo_vehiculo']?.toString(),
-      origen: Parada.fromMap(map['origen']),
-      destino: Parada.fromMap(map['destino']),
-      pagoConductor: _toDouble(map['pago_conductor']),
-      medioPago: map['medio_pago']?.toString(),
-      haciaRecojo: Tramo.fromMap(map['hacia_recojo']),
+      id: row['id'].toString(),
+      estado: row['estado']?.toString(),
+      tipoServicio: row['tipo_servicio']?.toString(),
+      fechaHoraRecojo: _fecha(row['fecha_hora_recojo']),
+      tipoVehiculo: row['tipo_vehiculo']?.toString(),
+      origen: Parada(
+        direccion: row['origen_direccion']?.toString(),
+        lat: _toDouble(row['origen_lat']),
+        lng: _toDouble(row['origen_lng']),
+      ),
+      destino: Parada(
+        direccion: row['destino_direccion']?.toString(),
+        lat: _toDouble(row['destino_lat']),
+        lng: _toDouble(row['destino_lng']),
+      ),
     );
   }
 
   final String id;
+
+  /// `asignado`, `en_camino`, `llego`, `en_curso`, `finalizado` o
+  /// `cancelado` (ver StatusBadge).
+  final String? estado;
 
   /// `punto_a_punto`, `hacia_aeropuerto` o `desde_aeropuerto`.
   final String? tipoServicio;
@@ -43,23 +65,20 @@ class Servicio {
   /// Hora del recojo (puede ser un servicio programado para otro día).
   final DateTime? fechaHoraRecojo;
 
-  /// `true` si el recojo es para más adelante: todavía no es momento de ir.
-  final bool programado;
+  /// Cuándo se finalizó o se canceló (solo en el historial).
+  final DateTime? terminadoEn;
 
   /// `auto`, `camioneta`, `van` o `coaster`.
   final String? tipoVehiculo;
   final Parada? origen;
   final Parada? destino;
 
-  /// Lo que recibe el conductor (80 %), no lo que paga el cliente.
+  /// Lo que recibe el conductor (80 %); en un cancelado, el cargo por
+  /// anulación o 0. Solo llega del backend (historial).
   final double? pagoConductor;
 
-  /// `efectivo`, `yape` o `credito_corporativo`.
+  /// `efectivo`, `yape`, `plin`, `tarjeta` o `credito_corporativo`.
   final String? medioPago;
-
-  /// Tiempo y km de manejo desde el conductor hasta el recojo. Solo si la
-  /// bolsa se pidió con su posición y ORS respondió.
-  final Tramo? haciaRecojo;
 }
 
 /// Origen o destino de un servicio.
@@ -118,8 +137,27 @@ class Estimacion {
 double? _toDouble(Object? value) =>
     value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '');
 
-/// Servicio tomado por el conductor, tal como lo devuelve
-/// `GET /conductor/servicios/:id`. A diferencia de [Servicio] (bolsa), trae
+// Fecha ISO de Postgres/backend, en la hora del celular.
+DateTime? _fecha(Object? value) =>
+    value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
+
+// `{asignado_en: "...", llego_en: null, ...}` → `{asignado: fecha}` (sin
+// los pasos que no ocurrieron).
+Map<String, DateTime> _tiempos(Object? map) {
+  final tiempos = <String, DateTime>{};
+  if (map is! Map) return tiempos;
+  for (final MapEntry(:key, :value) in map.entries) {
+    final clave = key.toString();
+    final fecha = _fecha(value);
+    if (fecha != null && clave.endsWith('_en')) {
+      tiempos[clave.substring(0, clave.length - 3)] = fecha;
+    }
+  }
+  return tiempos;
+}
+
+/// Servicio asignado al conductor, tal como lo devuelve
+/// `GET /conductor/servicios/:id`. A diferencia de [Servicio] (lista), trae
 /// el nombre del pasajero y cómo paga; nunca su teléfono ni la tarifa del
 /// cliente.
 class ServicioDetalle {
@@ -140,19 +178,18 @@ class ServicioDetalle {
     this.medioPago,
     this.cobrar,
     this.cobrado = false,
+    this.tiempos = const {},
+    this.motivoCancelacion,
   });
 
   factory ServicioDetalle.fromMap(Map<String, dynamic> map) {
-    final fecha = map['fecha_hora'];
     final pago = map['pago'];
     return ServicioDetalle(
       id: map['id'].toString(),
       estado: map['estado']?.toString() ?? '',
       siguienteEstado: map['siguiente_estado']?.toString(),
       tipoServicio: map['tipo_servicio']?.toString(),
-      fechaHoraRecojo: fecha == null
-          ? null
-          : DateTime.tryParse(fecha.toString())?.toLocal(),
+      fechaHoraRecojo: _fecha(map['fecha_hora']),
       programado: map['programado'] == true,
       tipoVehiculo: map['tipo_vehiculo']?.toString(),
       observaciones: map['observaciones']?.toString(),
@@ -164,6 +201,8 @@ class ServicioDetalle {
       medioPago: pago is Map ? pago['medio']?.toString() : null,
       cobrar: pago is Map ? _toDouble(pago['cobrar']) : null,
       cobrado: pago is Map && pago['cobrado'] == true,
+      tiempos: _tiempos(map['tiempos']),
+      motivoCancelacion: map['motivo_cancelacion']?.toString(),
     );
   }
 
@@ -200,6 +239,16 @@ class ServicioDetalle {
 
   /// Si ya marcó que cobró el efectivo.
   final bool cobrado;
+
+  /// Cuándo pasó a cada estado, por estado (`asignado`, `en_camino`, `llego`,
+  /// `en_curso`, `finalizado`, `cancelado`). Vacío si el backend no lo manda.
+  final Map<String, DateTime> tiempos;
+
+  /// Por qué lo canceló la central (solo si está `cancelado`).
+  final String? motivoCancelacion;
+
+  /// Ya terminó: el detalle es de solo lectura (historial).
+  bool get terminado => estado == 'finalizado' || estado == 'cancelado';
 
   /// Ya llegó al recojo: la navegación pasa a apuntar al destino.
   bool get haciaDestino => estado == 'en_curso';

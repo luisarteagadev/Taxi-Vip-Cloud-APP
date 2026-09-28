@@ -115,8 +115,7 @@ class _Stop extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (label != null)
-                    Text(label!, style: textTheme.labelMedium),
+                  if (label != null) Text(label!, style: textTheme.labelMedium),
                   Text(
                     text,
                     maxLines: compact ? 1 : 3,

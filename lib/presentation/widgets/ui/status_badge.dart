@@ -104,8 +104,7 @@ class ServiceTypeBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, icon) =
-        _labels[tipo] ??
-        (tipo.replaceAll('_', ' '), Icons.local_taxi_outlined);
+        _labels[tipo] ?? (tipo.replaceAll('_', ' '), Icons.local_taxi_outlined);
     return AppBadge(
       label: label,
       icon: icon,

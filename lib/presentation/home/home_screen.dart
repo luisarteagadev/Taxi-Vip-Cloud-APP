@@ -1,56 +1,78 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/drawer_page.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/section_card.dart';
+import 'package:taxivip_driver/providers/conductor_providers.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   // TODO(fase-2): conectar con `conductores.disponible` y ubicación real.
   bool _disponible = false;
 
   @override
   Widget build(BuildContext context) {
+    final resumen = ref.watch(resumenHoyProvider);
+    // Mientras carga: "…"; si falla: "—" (se reintenta deslizando hacia abajo).
+    String valor(String Function(ResumenHoy r) formato) => resumen.when(
+      data: formato,
+      loading: () => '…',
+      error: (_, _) => '—',
+    );
+
     return DrawerPage(
       title: 'Inicio',
       isHome: true,
-      body: ListView(
-        padding: AppSpacing.page,
-        children: [
-          _AvailabilityCard(
-            disponible: _disponible,
-            onChanged: (value) => setState(() => _disponible = value),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          const SectionHeader(title: 'Resumen de hoy'),
-          Row(
-            children: [
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.local_taxi_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                  label: 'Servicios de hoy',
-                  value: '0',
+      body: RefreshIndicator(
+        onRefresh: () => ref.refresh(resumenHoyProvider.future),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppSpacing.page,
+          children: [
+            _AvailabilityCard(
+              disponible: _disponible,
+              onChanged: (value) => setState(() => _disponible = value),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            const SectionHeader(title: 'Resumen de hoy'),
+            Row(
+              children: [
+                Expanded(
+                  child: _StatCard(
+                    icon: Icons.local_taxi_outlined,
+                    color: Theme.of(context).colorScheme.primary,
+                    label: 'Servicios de hoy',
+                    value: valor((r) => '${r.servicios}'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.payments_outlined,
-                  color: context.palette.success,
-                  label: 'Ingresos de hoy',
-                  value: 'S/ 0.00',
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _StatCard(
+                    icon: Icons.payments_outlined,
+                    color: context.palette.success,
+                    label: 'Ingresos de hoy',
+                    value: valor((r) => 'S/ ${r.ingresos.toStringAsFixed(2)}'),
+                  ),
                 ),
+              ],
+            ),
+            if (resumen.hasError) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'No se pudo cargar el resumen. Desliza hacia abajo para '
+                'reintentar.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

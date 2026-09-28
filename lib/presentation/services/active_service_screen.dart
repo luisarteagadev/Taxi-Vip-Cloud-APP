@@ -16,6 +16,7 @@ import 'package:taxivip_driver/presentation/widgets/ui/route_stops.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/section_card.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/state_views.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/status_badge.dart';
+import 'package:taxivip_driver/providers/historial_providers.dart';
 import 'package:taxivip_driver/providers/navigation_providers.dart';
 import 'package:taxivip_driver/providers/servicios_providers.dart';
 import 'package:taxivip_driver/services/backend_api.dart';
@@ -29,12 +30,22 @@ const _accionLabel = {
   'finalizado': 'Finalicé el viaje',
 };
 
-/// Servicio que el conductor tomó: datos del viaje, navegación y los pasos
-/// asignado → en camino → llegó → en viaje → finalizado.
+/// Servicio asignado al conductor: datos del viaje, navegación y los pasos
+/// asignado → en camino → llegó → en viaje → finalizado. Si ya terminó
+/// (se abre desde el Historial) es de solo lectura, con las horas de cada paso.
 class ActiveServiceScreen extends ConsumerStatefulWidget {
-  const ActiveServiceScreen({required this.servicioId, super.key});
+  const ActiveServiceScreen({
+    required this.servicioId,
+    this.desdeHistorial = false,
+    super.key,
+  });
 
   final String servicioId;
+
+  /// Abierto desde el Historial: el detalle se pide a
+  /// `GET /conductor/historial/:id` (trae tiempos y motivo, y sirve para
+  /// los cancelados).
+  final bool desdeHistorial;
 
   @override
   ConsumerState<ActiveServiceScreen> createState() =>
@@ -43,6 +54,10 @@ class ActiveServiceScreen extends ConsumerStatefulWidget {
 
 class _ActiveServiceScreenState extends ConsumerState<ActiveServiceScreen> {
   bool _busy = false;
+
+  FutureProvider<ServicioDetalle> get _detalleProvider => widget.desdeHistorial
+      ? historialDetalleProvider(widget.servicioId)
+      : servicioDetalleProvider(widget.servicioId);
 
   /// Ejecuta una acción del backend, muestra su error (ya viene redactado
   /// para el conductor) y refresca el detalle y la lista de Servicios.
@@ -56,9 +71,8 @@ class _ActiveServiceScreenState extends ConsumerState<ActiveServiceScreen> {
       }
     } finally {
       ref
-        ..invalidate(servicioDetalleProvider(widget.servicioId))
-        ..invalidate(misServiciosActivosProvider)
-        ..invalidate(serviciosDisponiblesProvider);
+        ..invalidate(_detalleProvider)
+        ..invalidate(misServiciosProvider);
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -102,10 +116,16 @@ class _ActiveServiceScreenState extends ConsumerState<ActiveServiceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final detalleAsync = ref.watch(servicioDetalleProvider(widget.servicioId));
+    final detalleAsync = ref.watch(_detalleProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Servicio en curso')),
+      appBar: AppBar(
+        title: Text(
+          detalleAsync.value?.terminado ?? false
+              ? 'Detalle del servicio'
+              : 'Servicio en curso',
+        ),
+      ),
       body: detalleAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => ErrorState(
@@ -113,15 +133,14 @@ class _ActiveServiceScreenState extends ConsumerState<ActiveServiceScreen> {
           message: error is BackendException
               ? error.mensaje
               : 'Revisa tu conexión e intenta de nuevo.',
-          onRetry: () =>
-              ref.invalidate(servicioDetalleProvider(widget.servicioId)),
+          onRetry: () => ref.invalidate(_detalleProvider),
         ),
         data: (detalle) => Column(
           children: [
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () => ref.refresh(
-                  servicioDetalleProvider(widget.servicioId).future,
+                  _detalleProvider.future,
                 ),
                 child: _content(detalle),
               ),
@@ -147,10 +166,12 @@ class _ActiveServiceScreenState extends ConsumerState<ActiveServiceScreen> {
       );
     }
     if (detalle.estado == 'finalizado') {
+      // Vuelve a donde se abrió (Servicios o Historial).
       return BottomActionBar(
         child: AppButton.secondary(
-          label: 'Volver a Servicios',
-          onPressed: () => context.go('/services'),
+          label: 'Volver',
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/services'),
         ),
       );
     }
@@ -159,8 +180,7 @@ class _ActiveServiceScreenState extends ConsumerState<ActiveServiceScreen> {
 
   Widget _content(ServicioDetalle detalle) {
     final posicion = ref.watch(currentPositionProvider).value;
-    final terminado =
-        detalle.estado == 'finalizado' || detalle.estado == 'cancelado';
+    final terminado = detalle.terminado;
     // Antes de recoger al pasajero se navega al recojo; después, al destino.
     final paradaNavegacion = detalle.haciaDestino
         ? detalle.destino
@@ -222,6 +242,12 @@ class _ActiveServiceScreenState extends ConsumerState<ActiveServiceScreen> {
         _TripSection(detalle: detalle),
         const SizedBox(height: AppSpacing.sm),
         _PaymentSection(detalle: detalle),
+        if (terminado &&
+            (detalle.tiempos.isNotEmpty ||
+                detalle.motivoCancelacion != null)) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _TimelineSection(detalle: detalle),
+        ],
         if (detalle.estado == 'finalizado' && detalle.cobrar != null) ...[
           const SizedBox(height: AppSpacing.sm),
           _Cobro(
@@ -384,6 +410,47 @@ class _PaymentSection extends StatelessWidget {
           label: 'Medio de pago',
           value: medio == null ? null : medioPagoLabel(medio),
         ),
+      ],
+    );
+  }
+}
+
+/// Servicio terminado: a qué hora pasó cada paso y, si la central lo canceló,
+/// por qué.
+class _TimelineSection extends StatelessWidget {
+  const _TimelineSection({required this.detalle});
+
+  static final _hora = DateFormat('dd/MM HH:mm');
+
+  static const Map<String, (IconData, String)> _pasos = {
+    'asignado': (Icons.assignment_ind_outlined, 'Asignado'),
+    'en_camino': (Icons.directions_car_outlined, 'En camino'),
+    'llego': (Icons.place_outlined, 'Llegó al recojo'),
+    'en_curso': (Icons.route_outlined, 'Inició el viaje'),
+    'finalizado': (Icons.flag_outlined, 'Finalizó'),
+    'cancelado': (Icons.cancel_outlined, 'Cancelado'),
+  };
+
+  final ServicioDetalle detalle;
+
+  @override
+  Widget build(BuildContext context) {
+    final motivo = detalle.motivoCancelacion;
+
+    return SectionCard(
+      title: 'Tiempos',
+      children: [
+        for (final MapEntry(key: estado, value: (icono, label))
+            in _pasos.entries)
+          if (detalle.tiempos[estado] case final fecha?)
+            InfoTile(icon: icono, label: label, value: _hora.format(fecha)),
+        if (motivo != null && motivo.isNotEmpty)
+          InfoTile(
+            icon: Icons.info_outline_rounded,
+            iconColor: Theme.of(context).colorScheme.error,
+            label: 'Motivo de la cancelación',
+            value: motivo,
+          ),
       ],
     );
   }

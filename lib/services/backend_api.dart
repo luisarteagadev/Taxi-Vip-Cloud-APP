@@ -72,15 +72,16 @@ class BackendApi {
   Future<void> enviarUbicacion({required double lat, required double lng}) =>
       _post('/conductor/ubicacion', {'lat': lat, 'lng': lng});
 
-  /// Toma un servicio de la bolsa (`POST /conductor/servicios/:id/tomar`).
-  /// 409 si ya tiene un viaje activo o si otro conductor lo tomó primero.
-  Future<void> tomarServicio(String servicioId) =>
-      _post('/conductor/servicios/$servicioId/tomar');
-
-  /// Detalle de un servicio que tomó (`GET /conductor/servicios/:id`). 404 si
+  /// Detalle de un servicio asignado (`GET /conductor/servicios/:id`). 404 si
   /// ya no es suyo (p. ej. la central lo reasignó).
   Future<Map<String, dynamic>> detalleServicio(String servicioId) =>
       _get<Map<String, dynamic>>('/conductor/servicios/$servicioId');
+
+  /// Detalle de un servicio terminado suyo (`GET /conductor/historial/:id`):
+  /// lo mismo que [detalleServicio] más `tiempos` y `motivo_cancelacion`.
+  /// Sirve también para los cancelados, que [detalleServicio] ya no devuelve.
+  Future<Map<String, dynamic>> detalleHistorial(String servicioId) =>
+      _get<Map<String, dynamic>>('/conductor/historial/$servicioId');
 
   /// Avanza su viaje un paso (`POST /conductor/servicios/:id/estado`):
   /// asignado → en_camino → llego → en_curso → finalizado.
@@ -104,15 +105,24 @@ class BackendApi {
     query: {'lat': ?lat, 'lng': ?lng},
   );
 
-  /// Servicios `confirmado` de la bolsa abierta (`GET /conductor/bolsa`).
-  /// Con la posición del conductor, cada uno trae `hacia_recojo`.
-  Future<List<Map<String, dynamic>>> bolsa({double? lat, double? lng}) async {
-    final data = await _get<List<dynamic>>(
-      '/conductor/bolsa',
-      query: {'lat': ?lat, 'lng': ?lng},
-    );
-    return data.cast<Map<String, dynamic>>();
-  }
+  /// Servicios pasados del conductor (`GET /conductor/historial`), del más
+  /// reciente al más antiguo: `{items, pagina, hay_mas}`. [estado]: `todos`,
+  /// `finalizado` o `cancelado`; [desde] y [hasta]: días `YYYY-MM-DD` (hora
+  /// de Lima, inclusivos).
+  Future<Map<String, dynamic>> historial({
+    required String estado,
+    required String desde,
+    required String hasta,
+    int pagina = 1,
+  }) => _get<Map<String, dynamic>>(
+    '/conductor/historial',
+    query: {'estado': estado, 'desde': desde, 'hasta': hasta, 'pagina': pagina},
+  );
+
+  /// Resumen del día para el Inicio (`GET /conductor/resumen-hoy`):
+  /// `{fecha, servicios, ingresos}`.
+  Future<Map<String, dynamic>> resumenHoy() =>
+      _get<Map<String, dynamic>>('/conductor/resumen-hoy');
 
   static BackendException _mapError(DioException e) {
     final response = e.response;

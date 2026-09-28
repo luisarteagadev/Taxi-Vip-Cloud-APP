@@ -9,13 +9,11 @@ import 'package:taxivip_driver/core/theme/app_spacing.dart';
 import 'package:taxivip_driver/data/models/servicio.dart';
 import 'package:taxivip_driver/presentation/widgets/route_map.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/app_button.dart';
-import 'package:taxivip_driver/presentation/widgets/ui/app_snackbar.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/bottom_action_bar.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/info_tile.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/route_stops.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/status_badge.dart';
 import 'package:taxivip_driver/providers/servicios_providers.dart';
-import 'package:taxivip_driver/services/backend_api.dart';
 
 /// Abre la ventana del servicio seleccionado sobre la lista de Servicios.
 Future<void> showServiceSheet(BuildContext context, Servicio servicio) {
@@ -27,54 +25,19 @@ Future<void> showServiceSheet(BuildContext context, Servicio servicio) {
   );
 }
 
-/// Mapa, datos del viaje y el botón para tomar el servicio.
-class ServiceSheet extends ConsumerStatefulWidget {
+/// Mapa, datos del viaje y el botón para ir a la pantalla del servicio.
+class ServiceSheet extends ConsumerWidget {
   const ServiceSheet({required this.servicio, super.key});
 
   final Servicio servicio;
 
   @override
-  ConsumerState<ServiceSheet> createState() => _ServiceSheetState();
-}
-
-class _ServiceSheetState extends ConsumerState<ServiceSheet> {
-  bool _taking = false;
-
-  Future<void> _take() async {
-    setState(() => _taking = true);
-    final messenger = ScaffoldMessenger.of(context);
-    final theme = Theme.of(context);
-    final navigator = Navigator.of(context);
-    final router = GoRouter.of(context);
-    final id = widget.servicio.id;
-
-    String? error;
-    try {
-      await ref.read(backendApiProvider).tomarServicio(id);
-    } on BackendException catch (e) {
-      error = e.mensaje;
-    }
-
-    // Tomado, o ya no disponible: en ambos casos sale de la bolsa.
-    ref
-      ..invalidate(serviciosDisponiblesProvider)
-      ..invalidate(misServiciosActivosProvider);
-    if (!mounted) return;
-    navigator.pop();
-    if (error != null) {
-      showAppSnackBarOn(messenger, theme, error, type: SnackType.error);
-    } else {
-      unawaited(router.push('/servicio/$id'));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final servicio = widget.servicio;
+  Widget build(BuildContext context, WidgetRef ref) {
     final estimacion = ref.watch(estimacionServicioProvider(servicio.id));
     final posicion = estimacion.value?.posicion;
     final textTheme = Theme.of(context).textTheme;
     final tipo = servicio.tipoServicio;
+    final estado = servicio.estado;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -95,14 +58,20 @@ class _ServiceSheetState extends ConsumerState<ServiceSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Servicio disponible',
+                        'Servicio asignado',
                         style: textTheme.titleLarge,
                       ),
                     ),
-                    if (tipo != null && tipo.isNotEmpty)
-                      ServiceTypeBadge(tipo: tipo),
+                    if (estado != null) StatusBadge(estado: estado),
                   ],
                 ),
+                if (tipo != null && tipo.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ServiceTypeBadge(tipo: tipo),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 ClipRRect(
                   borderRadius: AppRadius.lgAll,
@@ -132,10 +101,13 @@ class _ServiceSheetState extends ConsumerState<ServiceSheet> {
         ),
         BottomActionBar(
           child: AppButton.primary(
-            label: 'Tomar servicio',
-            icon: Icons.check_rounded,
-            loading: _taking,
-            onPressed: _take,
+            label: 'Ver servicio',
+            icon: Icons.arrow_forward_rounded,
+            onPressed: () {
+              final router = GoRouter.of(context);
+              Navigator.of(context).pop();
+              unawaited(router.push('/servicio/${servicio.id}'));
+            },
           ),
         ),
       ],
@@ -175,7 +147,7 @@ class _TripInfo extends StatelessWidget {
         InfoTile(
           icon: Icons.schedule_rounded,
           iconColor: context.palette.info,
-          label: servicio.programado ? 'Recojo programado' : 'Hora de recojo',
+          label: 'Hora de recojo',
           value: fecha == null ? null : _fecha.format(fecha),
         ),
         const SizedBox(height: AppSpacing.lg),

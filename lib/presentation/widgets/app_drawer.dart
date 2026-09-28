@@ -178,11 +178,11 @@ const _sections = [
     icon: Icons.payments_outlined,
     selectedIcon: Icons.payments_rounded,
   ),
-  // TODO(history): habilitar cuando exista el módulo de historial.
   _Section(
     label: 'Historial',
     icon: Icons.history_rounded,
     selectedIcon: Icons.history_rounded,
+    route: '/history',
   ),
   _Section(
     label: 'Perfil',
@@ -199,7 +199,7 @@ class _DrawerHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final conductor = ref.watch(currentConductorProvider).value;
-    final nombres = conductor?['nombre_completo']?.toString();
+    final nombres = conductor?.nombreCompleto;
 
     return SafeArea(
       bottom: false,
@@ -212,7 +212,7 @@ class _DrawerHeader extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            DriverAvatar(nombres: nombres),
+            DriverAvatar(nombres: nombres, fotoUrl: conductor?.fotoUrl),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Column(
@@ -235,11 +235,18 @@ class _DrawerHeader extends ConsumerWidget {
   }
 }
 
-/// Avatar con las iniciales del conductor (menú lateral y perfil).
+/// Avatar del conductor (menú lateral y perfil): su foto si tiene, y si no
+/// (o mientras carga o si falla) sus iniciales.
 class DriverAvatar extends StatelessWidget {
-  const DriverAvatar({required this.nombres, this.size = 48, super.key});
+  const DriverAvatar({
+    required this.nombres,
+    this.fotoUrl,
+    this.size = 48,
+    super.key,
+  });
 
   final String? nombres;
+  final String? fotoUrl;
   final double size;
 
   static String initials(String? nombres) {
@@ -255,14 +262,12 @@ class DriverAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: primary.withValues(alpha: 0.12),
-        shape: BoxShape.circle,
-      ),
+    final foto = fotoUrl;
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: primary.withValues(alpha: 0.12),
+      foregroundImage: foto == null ? null : NetworkImage(foto),
+      onForegroundImageError: foto == null ? null : (_, _) {},
       child: Text(
         initials(nombres),
         style: Theme.of(context).textTheme.titleMedium?.copyWith(

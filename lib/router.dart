@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:taxivip_driver/presentation/auth/forgot_password_screen.dart';
 import 'package:taxivip_driver/presentation/auth/login_screen.dart';
+import 'package:taxivip_driver/presentation/history/history_screen.dart';
 import 'package:taxivip_driver/presentation/home/home_screen.dart';
 import 'package:taxivip_driver/presentation/navigation/navigation_screen.dart';
 import 'package:taxivip_driver/presentation/profile/profile_screen.dart';
@@ -67,6 +68,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/navigation',
         builder: (context, state) => const NavigationScreen(),
+      ),
+      GoRoute(
+        path: '/history',
+        builder: (context, state) => const HistoryScreen(),
+      ),
+      // Detalle de solo lectura de un servicio del historial (con `push`).
+      GoRoute(
+        path: '/historial/:id',
+        builder: (context, state) => ActiveServiceScreen(
+          servicioId: state.pathParameters['id']!,
+          desdeHistorial: true,
+        ),
       ),
       GoRoute(
         path: '/profile',
