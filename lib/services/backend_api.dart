@@ -1,0 +1,135 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:taxivip_driver/core/config/env.dart';
+import 'package:taxivip_driver/services/supabase_client.dart';
+
+/// Error de una ruta del backend. [mensaje] viene del campo `error` de la
+/// respuesta, ya en español y listo para mostrar.
+class BackendException implements Exception {
+  const BackendException(this.status, this.mensaje);
+
+  /// Código HTTP; `null` si no hubo respuesta (sin conexión, timeout).
+  final int? status;
+  final String mensaje;
+
+  @override
+  String toString() => 'BackendException($status): $mensaje';
+}
+
+/// Cliente de las rutas `/conductor/...` del backend del panel
+/// (ver API_CONDUCTOR.md). La app LEE de Supabase y ESCRIBE por aquí.
+class BackendApi {
+  BackendApi(SupabaseClient supabase, {Dio? dio})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              // Sin --dart-define-from-file el analizador lo ve como '' (el
+              // valor por defecto); en tiempo de compilación sí tiene valor.
+              // ignore: avoid_redundant_argument_values
+              baseUrl: Env.backendUrl,
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 20),
+            ),
+          ) {
+    // supabase_flutter renueva el token solo: se toma de la sesión actual
+    // justo antes de cada llamada.
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final token = supabase.auth.currentSession?.accessToken;
+          if (token != null) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          handler.next(options);
+        },
+      ),
+    );
+  }
+
+  final Dio _dio;
+
+  Future<T> _get<T>(String ruta, {Map<String, dynamic>? query}) async {
+    try {
+      final response = await _dio.get<T>(ruta, queryParameters: query);
+      return response.data as T;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<void> _post(String ruta, [Map<String, dynamic>? body]) async {
+    try {
+      await _dio.post<void>(ruta, data: body ?? const <String, dynamic>{});
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Guarda la ubicación actual del conductor (`POST /conductor/ubicacion`).
+  /// El backend además avisa al pasajero si está a 500 m o menos del recojo.
+  Future<void> enviarUbicacion({required double lat, required double lng}) =>
+      _post('/conductor/ubicacion', {'lat': lat, 'lng': lng});
+
+  /// Toma un servicio de la bolsa (`POST /conductor/servicios/:id/tomar`).
+  /// 409 si ya tiene un viaje activo o si otro conductor lo tomó primero.
+  Future<void> tomarServicio(String servicioId) =>
+      _post('/conductor/servicios/$servicioId/tomar');
+
+  /// Detalle de un servicio que tomó (`GET /conductor/servicios/:id`). 404 si
+  /// ya no es suyo (p. ej. la central lo reasignó).
+  Future<Map<String, dynamic>> detalleServicio(String servicioId) =>
+      _get<Map<String, dynamic>>('/conductor/servicios/$servicioId');
+
+  /// Avanza su viaje un paso (`POST /conductor/servicios/:id/estado`):
+  /// asignado → en_camino → llego → en_curso → finalizado.
+  Future<void> cambiarEstado(String servicioId, String estado) => _post(
+    '/conductor/servicios/$servicioId/estado',
+    {'estado': estado},
+  );
+
+  /// Marca que cobró el efectivo (`POST /conductor/servicios/:id/cobrado`).
+  Future<void> marcarCobrado(String servicioId) =>
+      _post('/conductor/servicios/$servicioId/cobrado');
+
+  /// Tiempo y km desde ([lat], [lng]) hasta el recojo, y del recojo al destino
+  /// (`GET /conductor/servicios/:id/estimacion`). Sin posición, solo el viaje.
+  Future<Map<String, dynamic>> estimacion(
+    String servicioId, {
+    double? lat,
+    double? lng,
+  }) => _get<Map<String, dynamic>>(
+    '/conductor/servicios/$servicioId/estimacion',
+    query: {'lat': ?lat, 'lng': ?lng},
+  );
+
+  /// Servicios `confirmado` de la bolsa abierta (`GET /conductor/bolsa`).
+  /// Con la posición del conductor, cada uno trae `hacia_recojo`.
+  Future<List<Map<String, dynamic>>> bolsa({double? lat, double? lng}) async {
+    final data = await _get<List<dynamic>>(
+      '/conductor/bolsa',
+      query: {'lat': ?lat, 'lng': ?lng},
+    );
+    return data.cast<Map<String, dynamic>>();
+  }
+
+  static BackendException _mapError(DioException e) {
+    final response = e.response;
+    if (response == null) {
+      return const BackendException(
+        null,
+        'No se pudo conectar con el servidor. Verifica tu conexión.',
+      );
+    }
+    final data = response.data;
+    final mensaje = data is Map && data['error'] is String
+        ? data['error'] as String
+        : 'Error ${response.statusCode} del servidor.';
+    return BackendException(response.statusCode, mensaje);
+  }
+}
+
+final backendApiProvider = Provider<BackendApi>((ref) {
+  return BackendApi(ref.watch(supabaseClientProvider));
+});

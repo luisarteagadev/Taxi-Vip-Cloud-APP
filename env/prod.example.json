@@ -1,0 +1,7 @@
+{
+  "SUPABASE_URL": "https://xxxxxxxx.supabase.co",
+  "SUPABASE_ANON_KEY": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "GOOGLE_MAPS_API_KEY": "",
+  "APP_ENV": "prod",
+  "BACKEND_URL": "https://panel-de-control-backend.vercel.app"
+}
