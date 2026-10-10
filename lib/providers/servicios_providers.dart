@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:taxivip_driver/data/models/servicio.dart';
 import 'package:taxivip_driver/providers/navigation_providers.dart';
 import 'package:taxivip_driver/services/backend_api.dart';
@@ -32,6 +33,42 @@ estimacionServicioProvider = FutureProvider.autoDispose
             lng: posicion?.longitude,
           );
       return (posicion: posicion, estimacion: Estimacion.fromMap(data));
+    });
+
+/// Puntos de un servicio en el mapa. `haciaDestino`: ya recogió al pasajero.
+typedef PuntosRuta = ({
+  LatLng? conductor,
+  LatLng? origen,
+  LatLng? destino,
+  bool haciaDestino,
+});
+
+/// Trazo por calles para el mapa del servicio, un tramo por lista:
+/// - antes del recojo: conductor → recojo y recojo → destino;
+/// - en viaje: conductor → destino;
+/// - sin posición del conductor (o terminado): recojo → destino.
+///
+/// Vacío sin API key o con menos de dos puntos. Se pide una vez por
+/// combinación de puntos: la posición solo cambia al refrescar.
+final FutureProviderFamily<List<List<LatLng>>, PuntosRuta>
+rutaServicioProvider = FutureProvider.autoDispose
+    .family<List<List<LatLng>>, PuntosRuta>((ref, puntos) async {
+      final api = ref.watch(googleRoutesApiProvider);
+      final (:conductor, :origen, :destino, :haciaDestino) = puntos;
+      if (api == null || destino == null) return const [];
+
+      if (conductor != null && haciaDestino) {
+        return api.tramos(origen: conductor, destino: destino);
+      }
+      if (conductor != null && origen != null) {
+        return api.tramos(
+          origen: conductor,
+          paradas: [origen],
+          destino: destino,
+        );
+      }
+      if (origen != null) return api.tramos(origen: origen, destino: destino);
+      return const [];
     });
 
 /// Estados de un servicio asignado que todavía no terminó.

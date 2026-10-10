@@ -1,21 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Jerarquía tipográfica (Inter). Equivalencias con el `TextTheme` de
-/// Material que usan las pantallas:
+/// Jerarquía tipográfica con Barlow, la familia dibujada a partir de las
+/// placas y señales viales de California (empaquetada en
+/// `assets/google_fonts/`, así no depende de la señal):
 ///
-/// | Nivel   | TextTheme      | Tamaño / peso |
-/// |---------|----------------|---------------|
-/// | H1      | headlineSmall  | 24 / 700      |
-/// | H2      | titleLarge     | 20 / 600      |
-/// | H3      | titleMedium    | 16 / 600      |
-/// | H4      | titleSmall     | 14 / 600      |
-/// | Body    | bodyLarge      | 16 / 400      |
-/// | Body S  | bodyMedium     | 14 / 400      |
-/// | Small   | bodySmall      | 12 / 400      |
-/// | Label   | labelLarge     | 14 / 600      |
-/// | Label S | labelMedium    | 12 / 500      |
-/// | Caption | labelSmall     | 11 / 500      |
+/// - Barlow Semi Condensed para titulares, títulos y etiquetas.
+/// - Barlow para el texto corrido.
+/// - Barlow Condensed para las cifras de placa ([plate]).
+///
+/// | Nivel     | TextTheme      | Familia / tamaño / peso   |
+/// |-----------|----------------|---------------------------|
+/// | Acción    | headlineMedium | Semi Condensed 30 / 600   |
+/// | H1        | headlineSmall  | Semi Condensed 26 / 600   |
+/// | H2        | titleLarge     | Semi Condensed 22 / 600   |
+/// | H3        | titleMedium    | Barlow 17 / 600           |
+/// | H4        | titleSmall     | Barlow 15 / 600           |
+/// | Body      | bodyLarge      | Barlow 17 / 400           |
+/// | Body S    | bodyMedium     | Barlow 15 / 400           |
+/// | Small     | bodySmall      | Barlow 13 / 400           |
+/// | Label     | labelLarge     | Semi Condensed 15 / 600   |
+/// | Label S   | labelMedium    | Semi Condensed 13 / 600   |
+/// | Caption   | labelSmall     | Semi Condensed 12 / 600   |
+///
+/// Las etiquetas de sección van en versales con [caps].
 class AppTextStyles {
   const AppTextStyles._();
 
@@ -23,13 +31,13 @@ class AppTextStyles {
     required Color primary,
     required Color secondary,
   }) {
-    TextStyle style(
+    TextStyle semi(
       double size,
-      FontWeight weight,
       Color color, {
-      double height = 1.4,
+      FontWeight weight = FontWeight.w600,
+      double height = 1.25,
       double letterSpacing = 0,
-    }) => TextStyle(
+    }) => GoogleFonts.barlowSemiCondensed(
       fontSize: size,
       fontWeight: weight,
       color: color,
@@ -37,32 +45,48 @@ class AppTextStyles {
       letterSpacing: letterSpacing,
     );
 
-    return GoogleFonts.interTextTheme(
-      TextTheme(
-        displaySmall: style(32, FontWeight.w700, primary, height: 1.2),
-        headlineMedium: style(28, FontWeight.w700, primary, height: 1.25),
-        headlineSmall: style(
-          24,
-          FontWeight.w700,
-          primary,
-          height: 1.3,
-          letterSpacing: -0.2,
-        ),
-        titleLarge: style(20, FontWeight.w600, primary, height: 1.3),
-        titleMedium: style(16, FontWeight.w600, primary),
-        titleSmall: style(14, FontWeight.w600, primary),
-        bodyLarge: style(16, FontWeight.w400, primary, height: 1.5),
-        bodyMedium: style(14, FontWeight.w400, secondary, height: 1.45),
-        bodySmall: style(12, FontWeight.w400, secondary),
-        labelLarge: style(14, FontWeight.w600, primary),
-        labelMedium: style(12, FontWeight.w500, secondary),
-        labelSmall: style(
-          11,
-          FontWeight.w500,
-          secondary,
-          letterSpacing: 0.2,
-        ),
-      ),
+    TextStyle body(
+      double size,
+      Color color, {
+      FontWeight weight = FontWeight.w400,
+      double height = 1.45,
+    }) => GoogleFonts.barlow(
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+      height: height,
+    );
+
+    return TextTheme(
+      displaySmall: semi(34, primary, height: 1.1, letterSpacing: -0.3),
+      headlineMedium: semi(30, primary, height: 1.15, letterSpacing: -0.2),
+      headlineSmall: semi(26, primary, height: 1.2, letterSpacing: -0.1),
+      titleLarge: semi(22, primary),
+      titleMedium: body(17, primary, weight: FontWeight.w600, height: 1.3),
+      titleSmall: body(15, primary, weight: FontWeight.w600, height: 1.3),
+      bodyLarge: body(17, primary),
+      bodyMedium: body(15, secondary, height: 1.4),
+      bodySmall: body(13, secondary, height: 1.35),
+      labelLarge: semi(15, primary, letterSpacing: 0.2),
+      labelMedium: semi(13, secondary, letterSpacing: 0.6),
+      labelSmall: semi(12, secondary, letterSpacing: 0.8),
     );
   }
+
+  /// Etiqueta en versales espaciadas ("RECOJO", "PAGO"), sobre
+  /// `labelMedium`/`labelSmall`.
+  static TextStyle? caps(TextStyle? base) =>
+      base?.copyWith(letterSpacing: 1.1, fontWeight: FontWeight.w600);
+
+  /// Cifra de placa: Barlow Condensed con cifras tabulares, para la hora, el
+  /// monto o la placa del vehículo.
+  static TextStyle plate(double size, {required Color color}) =>
+      GoogleFonts.barlowCondensed(
+        fontSize: size,
+        fontWeight: FontWeight.w600,
+        color: color,
+        height: 1,
+        letterSpacing: size * 0.02,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 }

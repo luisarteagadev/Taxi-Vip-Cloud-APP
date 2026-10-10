@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
+import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 import 'package:taxivip_driver/flavors.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/plate.dart';
 import 'package:taxivip_driver/providers/auth_providers.dart';
 import 'package:taxivip_driver/providers/conductor_providers.dart';
 
@@ -80,21 +82,6 @@ class AppDrawer extends ConsumerWidget {
       ),
       children: [
         const _DrawerHeader(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xxl,
-            AppSpacing.xs,
-            AppSpacing.xxl,
-            AppSpacing.xs,
-          ),
-          child: Text(
-            'MENÚ',
-            style: textTheme.labelSmall?.copyWith(
-              color: context.palette.textMuted,
-              letterSpacing: 1,
-            ),
-          ),
-        ),
         for (final section in _sections)
           NavigationDrawerDestination(
             icon: Icon(section.icon),
@@ -121,18 +108,11 @@ class _SoonTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: context.palette.surfaceMuted,
-        borderRadius: AppRadius.smAll,
-      ),
-      child: Text(
-        'Pronto',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: context.palette.textMuted,
-        ),
-      ),
+    return Text(
+      'PRONTO',
+      style: AppTextStyles.caps(
+        Theme.of(context).textTheme.labelSmall,
+      )?.copyWith(color: context.palette.textMuted),
     );
   }
 }
@@ -166,12 +146,6 @@ const _sections = [
     selectedIcon: Icons.local_taxi_rounded,
     route: '/services',
   ),
-  _Section(
-    label: 'Navegación',
-    icon: Icons.map_outlined,
-    selectedIcon: Icons.map_rounded,
-    route: '/navigation',
-  ),
   // TODO(earnings): habilitar cuando exista el módulo de ingresos.
   _Section(
     label: 'Ingresos del día',
@@ -200,6 +174,7 @@ class _DrawerHeader extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final conductor = ref.watch(currentConductorProvider).value;
     final nombres = conductor?.nombreCompleto;
+    final placa = conductor?.vehiculo?.placa;
 
     return SafeArea(
       bottom: false,
@@ -225,6 +200,14 @@ class _DrawerHeader extends ConsumerWidget {
                     style: textTheme.titleMedium,
                   ),
                   Text('Conductor · Taxi Vip Perú', style: textTheme.bodySmall),
+                  if (placa != null && placa.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Plate(
+                      figure: placa,
+                      size: PlateSize.small,
+                      semanticsLabel: 'Placa $placa',
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -261,17 +244,15 @@ class DriverAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
     final foto = fotoUrl;
     return CircleAvatar(
       radius: size / 2,
-      backgroundColor: primary.withValues(alpha: 0.12),
+      backgroundColor: context.palette.surfaceMuted,
       foregroundImage: foto == null ? null : NetworkImage(foto),
       onForegroundImageError: foto == null ? null : (_, _) {},
       child: Text(
         initials(nombres),
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: primary,
           fontSize: size * 0.36,
         ),
       ),

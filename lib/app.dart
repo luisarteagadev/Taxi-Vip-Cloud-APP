@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:taxivip_driver/core/theme/app_theme.dart';
 import 'package:taxivip_driver/flavors.dart';
+import 'package:taxivip_driver/providers/theme_providers.dart';
 import 'package:taxivip_driver/router.dart';
 import 'package:taxivip_driver/services/location_reporter.dart';
 
@@ -19,6 +20,7 @@ class App extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
+      themeMode: ref.watch(themeModeProvider),
       routerConfig: router,
     );
   }

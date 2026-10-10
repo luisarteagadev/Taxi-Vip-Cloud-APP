@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:taxivip_driver/data/models/conductor_perfil.dart';
 import 'package:taxivip_driver/services/backend_api.dart';
@@ -23,10 +25,18 @@ final FutureProvider<ResumenHoy> resumenHoyProvider =
 /// Ficha del conductor autenticado: `conductores` + sus datos personales
 /// (`usuarios`), el horario de su turno y su vehículo, en un solo select.
 /// Columnas explícitas: nunca `*` sobre `usuarios`.
+///
+/// Se conserva mientras dure la sesión (el menú lateral no la vuelve a pedir
+/// cada vez que se abre) y se descarta cuando cambia el usuario: al cerrar
+/// sesión o al entrar con otra cuenta. Perfil la refresca deslizando.
 final FutureProvider<ConductorPerfil> currentConductorProvider =
-    FutureProvider.autoDispose<ConductorPerfil>((ref) async {
+    FutureProvider<ConductorPerfil>((ref) async {
       final client = ref.watch(supabaseClientProvider);
       final userId = client.auth.currentUser?.id;
+      final subscription = client.auth.onAuthStateChange.listen((data) {
+        if (data.session?.user.id != userId) ref.invalidateSelf();
+      });
+      ref.onDispose(() => unawaited(subscription.cancel()));
       if (userId == null) {
         throw StateError('No hay una sesión activa.');
       }

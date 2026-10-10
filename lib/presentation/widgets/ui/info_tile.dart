@@ -1,66 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:taxivip_driver/core/theme/app_colors.dart';
-import 'package:taxivip_driver/core/theme/app_spacing.dart';
+import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 
-/// Dato con icono: etiqueta pequeña arriba, valor abajo y detalle opcional.
+/// Dato de una ficha: rótulo en versales arriba, valor abajo y detalle
+/// opcional. Sin ícono: el rótulo ya dice qué es.
 class InfoTile extends StatelessWidget {
   const InfoTile({
-    required this.icon,
     required this.label,
     required this.value,
     this.detail,
-    this.iconColor,
     super.key,
   });
 
-  final IconData icon;
   final String label;
   final String? value;
   final String? detail;
-
-  /// Por defecto el color secundario del texto.
-  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final palette = context.palette;
-    final color = iconColor ?? palette.textSecondary;
+    final vacio = value == null || value!.isEmpty;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: AppRadius.mdAll,
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: AppTextStyles.caps(
+              textTheme.labelSmall,
+            )?.copyWith(color: palette.textMuted),
           ),
-          child: Icon(icon, size: 18, color: color),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: textTheme.labelMedium),
-              const SizedBox(height: 2),
-              Text(
-                value == null || value!.isEmpty ? '—' : value!,
-                style: textTheme.bodyLarge,
+          const SizedBox(height: 3),
+          Text(
+            vacio ? '—' : value!,
+            style: textTheme.bodyLarge?.copyWith(
+              color: vacio ? palette.textMuted : null,
+            ),
+          ),
+          if (detail != null)
+            Text(
+              detail!,
+              style: textTheme.bodySmall?.copyWith(
+                color: palette.textSecondary,
               ),
-              if (detail != null)
-                Text(
-                  detail!,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: palette.textSecondary,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }

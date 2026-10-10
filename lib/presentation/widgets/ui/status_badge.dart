@@ -1,62 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
+import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 
 /// Representación visual de `servicios.estado`. Solo cambia cómo se ve: los
 /// valores internos (`confirmado`, `en_camino`, …) no se tocan.
 class ServiceStatus {
-  const ServiceStatus._(this.label, this.icon, this._color);
+  const ServiceStatus._(this.label, this._color, {this.enMarcha = false});
 
   final String label;
-  final IconData icon;
   final Color Function(BuildContext) _color;
 
+  /// El conductor está ejecutándolo ahora: se marca como mini placa.
+  final bool enMarcha;
+
   Color color(BuildContext context) => _color(context);
+
+  static Color _texto(BuildContext c) => Theme.of(c).colorScheme.onSurface;
 
   static final Map<String, ServiceStatus> _byEstado = {
     'pendiente_cotizacion': ServiceStatus._(
       'Pendiente de cotización',
-      Icons.hourglass_empty_rounded,
       (c) => c.palette.textMuted,
     ),
-    'cotizado': ServiceStatus._(
-      'Cotizado',
-      Icons.request_quote_outlined,
-      (c) => c.palette.info,
-    ),
+    'cotizado': ServiceStatus._('Cotizado', (c) => c.palette.textSecondary),
     'confirmado': ServiceStatus._(
       'Confirmado',
-      Icons.check_circle_outline_rounded,
-      (c) => c.palette.info,
+      (c) => c.palette.textSecondary,
     ),
-    'asignado': ServiceStatus._(
-      'Asignado',
-      Icons.assignment_ind_outlined,
-      (c) => Theme.of(c).colorScheme.primary,
-    ),
-    'en_camino': ServiceStatus._(
+    'asignado': ServiceStatus._('Asignado', (c) => c.palette.textSecondary),
+    'en_camino': const ServiceStatus._(
       'En camino al recojo',
-      Icons.directions_car_filled_outlined,
-      (c) => c.palette.warning,
+      _texto,
+      enMarcha: true,
     ),
-    'llego': ServiceStatus._(
-      'En el punto de recojo',
-      Icons.place_outlined,
-      (c) => Theme.of(c).colorScheme.secondary,
-    ),
-    'en_curso': ServiceStatus._(
-      'En viaje',
-      Icons.route_outlined,
-      (c) => Theme.of(c).colorScheme.primary,
-    ),
-    'finalizado': ServiceStatus._(
-      'Finalizado',
-      Icons.flag_outlined,
-      (c) => c.palette.success,
-    ),
+    'llego': const ServiceStatus._('En el recojo', _texto, enMarcha: true),
+    'en_curso': const ServiceStatus._('En viaje', _texto, enMarcha: true),
+    'finalizado': ServiceStatus._('Finalizado', (c) => c.palette.success),
     'cancelado': ServiceStatus._(
       'Cancelado por la central',
-      Icons.cancel_outlined,
       (c) => Theme.of(c).colorScheme.error,
     ),
   };
@@ -64,15 +46,11 @@ class ServiceStatus {
   /// Estilo del estado; uno neutro con el valor tal cual si es desconocido.
   // ignore: prefer_constructors_over_static_methods
   static ServiceStatus of(String estado) =>
-      _byEstado[estado] ??
-      ServiceStatus._(
-        estado,
-        Icons.help_outline_rounded,
-        (c) => c.palette.textMuted,
-      );
+      _byEstado[estado] ?? ServiceStatus._(estado, (c) => c.palette.textMuted);
 }
 
-/// Etiqueta de color para un estado de servicio.
+/// Estado de un servicio: en versales con su marca de color o, si está en
+/// marcha, como mini placa.
 class StatusBadge extends StatelessWidget {
   const StatusBadge({required this.estado, super.key});
 
@@ -83,88 +61,87 @@ class StatusBadge extends StatelessWidget {
     final status = ServiceStatus.of(estado);
     return AppBadge(
       label: status.label,
-      icon: status.icon,
       color: status.color(context),
+      filled: status.enMarcha,
     );
   }
 }
 
-/// Tipo de servicio (`servicios.tipo_servicio`) con icono.
+/// Tipo de servicio (`servicios.tipo_servicio`), en texto discreto.
 class ServiceTypeBadge extends StatelessWidget {
   const ServiceTypeBadge({required this.tipo, super.key});
 
   final String tipo;
 
-  static const Map<String, (String, IconData)> _labels = {
-    'punto_a_punto': ('Punto a punto', Icons.swap_calls_rounded),
+  static const Map<String, (String, IconData?)> _labels = {
+    'punto_a_punto': ('Punto a punto', null),
     'hacia_aeropuerto': ('Hacia aeropuerto', Icons.flight_takeoff_rounded),
     'desde_aeropuerto': ('Desde aeropuerto', Icons.flight_land_rounded),
   };
 
   @override
   Widget build(BuildContext context) {
-    final (label, icon) =
-        _labels[tipo] ?? (tipo.replaceAll('_', ' '), Icons.local_taxi_outlined);
+    final (label, icon) = _labels[tipo] ?? (tipo.replaceAll('_', ' '), null);
     return AppBadge(
       label: label,
       icon: icon,
       color: context.palette.textSecondary,
-      subtle: true,
     );
   }
 }
 
-/// Badge base: fondo tenue del color + texto e icono del color.
+/// Rótulo en versales con una marca cuadrada (o un ícono) del color, sin
+/// fondo; [filled] lo convierte en una mini placa (lámina y tinta).
 class AppBadge extends StatelessWidget {
   const AppBadge({
     required this.label,
     required this.color,
     this.icon,
-    this.subtle = false,
+    this.filled = false,
     super.key,
   });
 
   final String label;
   final Color color;
   final IconData? icon;
-
-  /// Fondo gris neutro en vez del color (para datos secundarios).
-  final bool subtle;
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
-    final background = subtle
-        ? context.palette.surfaceMuted
-        : color.withValues(alpha: 0.12);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.xxs,
-      ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: AppRadius.smAll,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: AppSpacing.xxs),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+    final base = AppTextStyles.caps(Theme.of(context).textTheme.labelSmall);
+    final text = Text(
+      label.toUpperCase(),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: base?.copyWith(color: filled ? AppColors.plateInk : color),
+    );
+
+    if (filled) {
+      return DecoratedBox(
+        decoration: const BoxDecoration(
+          color: AppColors.plate,
+          borderRadius: AppRadius.smAll,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          child: text,
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null)
+          Icon(icon, size: 15, color: color)
+        else
+          ColoredBox(
+            color: color,
+            child: const SizedBox.square(dimension: 7),
           ),
-        ],
-      ),
+        const SizedBox(width: AppSpacing.xxs + 2),
+        Flexible(child: text),
+      ],
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:taxivip_driver/core/theme/app_colors.dart';
@@ -6,14 +8,17 @@ import 'package:taxivip_driver/data/models/conductor_perfil.dart';
 import 'package:taxivip_driver/presentation/widgets/app_drawer.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/drawer_page.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/info_tile.dart';
-import 'package:taxivip_driver/presentation/widgets/ui/section_card.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/plate.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/section.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/state_views.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/status_badge.dart';
 import 'package:taxivip_driver/providers/auth_providers.dart';
 import 'package:taxivip_driver/providers/conductor_providers.dart';
+import 'package:taxivip_driver/providers/theme_providers.dart';
 
-/// Ficha del conductor: datos personales, turno y vehículo. Solo lectura:
-/// los cambios los hace la central desde el panel.
+/// Ficha del conductor: vehículo, turno y datos personales. Solo lectura:
+/// los cambios los hace la central desde el panel. Aquí también se elige el
+/// tema de la app.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -33,42 +38,20 @@ class ProfileScreen extends ConsumerWidget {
           onRefresh: () => ref.refresh(currentConductorProvider.future),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: AppSpacing.page,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.xl,
+            ),
             children: [
               _ProfileHeader(conductor: conductor),
-              const SizedBox(height: AppSpacing.md),
-              SectionCard(
-                title: 'Datos personales',
-                children: [
-                  InfoTile(
-                    icon: Icons.person_outline_rounded,
-                    label: 'Nombres y apellidos',
-                    value: conductor.nombreCompleto,
-                  ),
-                  InfoTile(
-                    icon: Icons.badge_outlined,
-                    label: 'DNI',
-                    value: conductor.dni,
-                  ),
-                  InfoTile(
-                    icon: Icons.phone_outlined,
-                    label: 'Teléfono',
-                    value: conductor.telefono,
-                  ),
-                  InfoTile(
-                    icon: Icons.mail_outline_rounded,
-                    label: 'Correo',
-                    value: conductor.correo,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SectionCard(
+              const SizedBox(height: AppSpacing.lg),
+              _VehicleSection(vehiculo: conductor.vehiculo),
+              Section(
                 title: 'Turno',
                 children: [
                   InfoTile(
-                    icon: Icons.schedule_rounded,
-                    iconColor: context.palette.info,
                     label: conductor.turno?.nombre ?? 'Turno',
                     value: conductor.turno == null
                         ? 'Sin turno asignado'
@@ -76,15 +59,24 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
-              _VehicleSection(vehiculo: conductor.vehiculo),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Para cambiar tus datos, comunícate con la central.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
+              Section(
+                title: 'Datos personales',
+                children: [
+                  InfoTile(
+                    label: 'Nombres y apellidos',
+                    value: conductor.nombreCompleto,
+                  ),
+                  InfoTile(label: 'DNI', value: conductor.dni),
+                  InfoTile(label: 'Teléfono', value: conductor.telefono),
+                  InfoTile(label: 'Correo', value: conductor.correo),
+                  Text(
+                    'Para cambiar tus datos, comunícate con la central.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.xl),
+              const _TemaSection(),
+              const SizedBox(height: AppSpacing.md),
               OutlinedButton.icon(
                 onPressed: () =>
                     ref.read(authControllerProvider.notifier).signOut(),
@@ -92,6 +84,7 @@ class ProfileScreen extends ConsumerWidget {
                 label: const Text('Cerrar sesión'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.error,
+                  side: BorderSide(color: Theme.of(context).colorScheme.error),
                 ),
               ),
             ],
@@ -114,62 +107,44 @@ class _ProfileHeader extends StatelessWidget {
     final nombre = conductor.nombreCompleto;
     final calificacion = conductor.calificacion;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Row(
-          children: [
-            DriverAvatar(
-              nombres: nombre,
-              fotoUrl: conductor.fotoUrl,
-              size: 64,
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      children: [
+        DriverAvatar(nombres: nombre, fotoUrl: conductor.fotoUrl, size: 64),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(nombre ?? 'Conductor', style: textTheme.headlineSmall),
+              const SizedBox(height: AppSpacing.xxs),
+              Row(
                 children: [
-                  Text(nombre ?? 'Conductor', style: textTheme.titleLarge),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.star_rounded,
-                        size: 18,
-                        color: palette.warning,
-                      ),
-                      const SizedBox(width: AppSpacing.xxs),
-                      Text(
-                        calificacion?.toStringAsFixed(1) ?? '—',
-                        style: textTheme.labelLarge,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text('· Conductor', style: textTheme.bodySmall),
-                    ],
+                  Icon(Icons.star_rounded, size: 18, color: palette.warning),
+                  const SizedBox(width: AppSpacing.xxs),
+                  Text(
+                    calificacion?.toStringAsFixed(1) ?? '—',
+                    style: textTheme.labelLarge,
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  if (conductor.habilitado)
-                    AppBadge(
-                      label: 'Habilitado',
-                      icon: Icons.check_circle_outline_rounded,
-                      color: palette.success,
-                    )
-                  else
-                    AppBadge(
-                      label: 'Inhabilitado',
-                      icon: Icons.block_rounded,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                  const SizedBox(width: AppSpacing.md),
+                  Flexible(
+                    child: conductor.habilitado
+                        ? AppBadge(label: 'Habilitado', color: palette.success)
+                        : AppBadge(
+                            label: 'Inhabilitado',
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                  ),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
 
+/// El vehículo encabezado por su placa: es como lo reconoce el pasajero.
 class _VehicleSection extends StatelessWidget {
   const _VehicleSection({required this.vehiculo});
 
@@ -187,46 +162,77 @@ class _VehicleSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = vehiculo;
     if (v == null) {
-      return const SectionCard(
+      return const Section(
         title: 'Vehículo',
         children: [
-          InfoTile(
-            icon: Icons.directions_car_outlined,
-            label: 'Vehículo',
-            value: 'Sin vehículo registrado',
-          ),
+          InfoTile(label: 'Vehículo', value: 'Sin vehículo registrado'),
         ],
       );
     }
 
     final aire = v.aireAcondicionado;
-    return SectionCard(
+    final placa = v.placa;
+    return Section(
       title: 'Vehículo',
       children: [
-        InfoTile(
-          icon: Icons.pin_outlined,
-          label: 'Placa',
-          value: v.placa,
+        Row(
+          children: [
+            if (placa != null && placa.isNotEmpty) ...[
+              Plate(caption: 'Placa', figure: placa),
+              const SizedBox(width: AppSpacing.md),
+            ],
+            Expanded(
+              child: InfoTile(
+                label: 'Marca, modelo y año',
+                value: v.descripcion,
+              ),
+            ),
+          ],
         ),
-        InfoTile(
-          icon: Icons.directions_car_outlined,
-          label: 'Marca, modelo y año',
-          value: v.descripcion,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: InfoTile(label: 'Color', value: v.color)),
+            Expanded(
+              child: InfoTile(
+                label: 'Tipo',
+                value: v.tipo == null ? null : _tipo(v.tipo!),
+              ),
+            ),
+            Expanded(
+              child: InfoTile(
+                label: 'Aire acond.',
+                value: aire == null ? null : (aire ? 'Sí' : 'No'),
+              ),
+            ),
+          ],
         ),
-        InfoTile(
-          icon: Icons.palette_outlined,
-          label: 'Color',
-          value: v.color,
-        ),
-        InfoTile(
-          icon: Icons.airport_shuttle_outlined,
-          label: 'Tipo',
-          value: v.tipo == null ? null : _tipo(v.tipo!),
-        ),
-        InfoTile(
-          icon: Icons.ac_unit_rounded,
-          label: 'Aire acondicionado',
-          value: aire == null ? null : (aire ? 'Sí' : 'No'),
+      ],
+    );
+  }
+}
+
+/// Tema de la app: oscuro (por defecto), claro o el del celular.
+class _TemaSection extends ConsumerWidget {
+  const _TemaSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+
+    return Section(
+      title: 'Pantalla',
+      children: [
+        SegmentedButton<ThemeMode>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro')),
+            ButtonSegment(value: ThemeMode.light, label: Text('Claro')),
+            ButtonSegment(value: ThemeMode.system, label: Text('Del celular')),
+          ],
+          selected: {mode},
+          onSelectionChanged: (s) =>
+              unawaited(ref.read(themeModeProvider.notifier).set(s.first)),
         ),
       ],
     );

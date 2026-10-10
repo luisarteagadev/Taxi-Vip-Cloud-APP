@@ -54,25 +54,17 @@ class EmptyState extends StatelessWidget {
 
   Widget _content(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final color = iconColor ?? Theme.of(context).colorScheme.primary;
+    final color = iconColor ?? context.palette.textMuted;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: 30, color: color),
-        ),
+        Icon(icon, size: 40, color: color),
         const SizedBox(height: AppSpacing.md),
         Text(
           title,
           textAlign: TextAlign.center,
-          style: textTheme.titleMedium,
+          style: textTheme.titleLarge,
         ),
         if (message != null) ...[
           const SizedBox(height: AppSpacing.xxs),
@@ -123,7 +115,7 @@ class ErrorState extends StatelessWidget {
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Reintentar'),
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(160, 44),
+                minimumSize: const Size(160, 48),
               ),
             ),
     );
@@ -178,7 +170,7 @@ class _SkeletonState extends State<Skeleton>
   }
 }
 
-/// Cards "fantasma" con la forma de una tarjeta de servicio. No desplaza: va
+/// Filas "fantasma" con la forma de una fila de servicio. No desplaza: va
 /// dentro de la lista o del scroll de la pantalla.
 class SkeletonList extends StatelessWidget {
   const SkeletonList({this.count = 3, super.key});
@@ -190,40 +182,38 @@ class SkeletonList extends StatelessWidget {
     return Column(
       children: [
         for (var i = 0; i < count; i++) ...[
-          if (i > 0) const SizedBox(height: AppSpacing.sm),
-          const _SkeletonCard(),
+          if (i > 0) const Divider(),
+          const _SkeletonRow(),
         ],
       ],
     );
   }
 }
 
-class _SkeletonCard extends StatelessWidget {
-  const _SkeletonCard();
+class _SkeletonRow extends StatelessWidget {
+  const _SkeletonRow();
 
   @override
   Widget build(BuildContext context) {
-    return const Card(
-      child: Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Skeleton(width: 90, height: 18),
-                Spacer(),
-                Skeleton(width: 64, height: 18),
-              ],
-            ),
-            SizedBox(height: AppSpacing.md),
-            Skeleton(width: 220),
-            SizedBox(height: AppSpacing.xs),
-            Skeleton(width: 180),
-            SizedBox(height: AppSpacing.md),
-            Skeleton(width: 140, height: 24),
-          ],
-        ),
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Skeleton(width: 90, height: 18),
+              Spacer(),
+              Skeleton(width: 64, height: 18),
+            ],
+          ),
+          SizedBox(height: AppSpacing.md),
+          Skeleton(width: 220),
+          SizedBox(height: AppSpacing.xs),
+          Skeleton(width: 180),
+          SizedBox(height: AppSpacing.md),
+          Skeleton(width: 140, height: 24),
+        ],
       ),
     );
   }

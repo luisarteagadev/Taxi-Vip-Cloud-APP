@@ -1,47 +1,53 @@
 import 'package:flutter/material.dart';
 
-/// Tokens de color de la app. La marca (primary / secondary) viene del Panel
-/// de Control de Taxi VIP Perú; el resto es una escala neutra tipo SaaS.
+/// Tokens de color de la app: "placa y asfalto". Un fondo de asfalto grafito
+/// donde casi todo calla, y la lámina blanca reflectiva de la placa de rodaje
+/// (con su tinta negra) solo para lo que manda: la cifra del momento y la
+/// acción principal. El ámbar se reserva para lo pendiente (por cobrar,
+/// avisos de la central).
 ///
 /// En las pantallas no se usan directamente: se leen del tema con
 /// `Theme.of(context).colorScheme` o `context.palette` (ver [AppPalette]),
-/// así el modo oscuro funciona solo.
+/// así el modo claro funciona solo.
 class AppColors {
   const AppColors._();
 
-  // Marca
-  static const Color primary = Color(0xFF1F5BAE);
-  static const Color primaryDark = Color(0xFF7FA8E6); // primary en modo oscuro
-  static const Color secondary = Color(0xFF138A80);
-  static const Color secondaryDark = Color(0xFF5CC4B8);
+  // Placa (igual en ambos modos: es un objeto, no una superficie).
+  static const Color plate = Color(0xFFF2F3EE);
+  static const Color plateInk = Color(0xFF0D0D0D);
 
-  // Estados
-  static const Color success = Color(0xFF12B76A);
-  static const Color warning = Color(0xFFF79009);
-  static const Color error = Color(0xFFD92D20);
-  static const Color info = Color(0xFF2E90FA);
+  // Modo oscuro (el de por defecto)
+  static const Color asphalt = Color(0xFF15171A);
+  static const Color asphaltRaised = Color(0xFF1D2024);
+  static const Color asphaltMuted = Color(0xFF262A2F);
+  static const Color seamDark = Color(0xFF30343A);
+  static const Color textPrimaryDark = Color(0xFFECEDE8);
+  static const Color textSecondaryDark = Color(0xFFA9ADA6);
+  static const Color textMutedDark = Color(0xFF878B84);
+  static const Color amberDark = Color(0xFFF2B233);
+  static const Color successDark = Color(0xFF4CC38A);
+  static const Color errorDark = Color(0xFFEF5B57);
+  static const Color infoDark = Color(0xFF8FB3E8);
 
-  // Modo claro
-  static const Color background = Color(0xFFF6F7F9);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceMuted = Color(0xFFF2F4F7);
-  static const Color border = Color(0xFFE4E7EC);
-  static const Color textPrimary = Color(0xFF101828);
-  static const Color textSecondary = Color(0xFF475467);
-  static const Color textMuted = Color(0xFF98A2B3);
+  // Modo claro (concreto, no crema)
+  static const Color concrete = Color(0xFFE8EAE6);
+  static const Color concreteRaised = Color(0xFFF6F7F4);
+  static const Color concreteMuted = Color(0xFFDDE0DB);
+  static const Color seamLight = Color(0xFFC9CDC6);
+  static const Color textPrimary = Color(0xFF15171A);
+  static const Color textSecondary = Color(0xFF484C47);
+  static const Color textMuted = Color(0xFF62665F);
+  static const Color amber = Color(0xFF8F6200);
+  static const Color success = Color(0xFF1D7A4E);
+  static const Color error = Color(0xFFC8332F);
+  static const Color info = Color(0xFF2F5E9E);
 
-  // Modo oscuro
-  static const Color backgroundDark = Color(0xFF0C111D);
-  static const Color surfaceDark = Color(0xFF161B26);
-  static const Color surfaceMutedDark = Color(0xFF1F242F);
-  static const Color borderDark = Color(0xFF2C3340);
-  static const Color textPrimaryDark = Color(0xFFF5F5F6);
-  static const Color textSecondaryDark = Color(0xFFCECFD2);
-  static const Color textMutedDark = Color(0xFF85888E);
+  /// Trazo de la ruta: ámbar sobre el mapa oscuro, asfalto sobre el claro.
+  static const Color rutaDark = amberDark;
+  static const Color rutaLight = Color(0xFF15171A);
 }
 
-/// Colores semánticos que Material no trae en `ColorScheme` (éxito, aviso,
-/// info, texto apagado, borde, superficie atenuada). Uno por modo.
+/// Colores semánticos que Material no trae en `ColorScheme`. Uno por modo.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -52,37 +58,50 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.textMuted,
     required this.border,
     required this.surfaceMuted,
+    required this.ruta,
   });
+
+  static const dark = AppPalette(
+    success: AppColors.successDark,
+    warning: AppColors.amberDark,
+    info: AppColors.infoDark,
+    textSecondary: AppColors.textSecondaryDark,
+    textMuted: AppColors.textMutedDark,
+    border: AppColors.seamDark,
+    surfaceMuted: AppColors.asphaltMuted,
+    ruta: AppColors.rutaDark,
+  );
 
   static const light = AppPalette(
     success: AppColors.success,
-    warning: AppColors.warning,
+    warning: AppColors.amber,
     info: AppColors.info,
     textSecondary: AppColors.textSecondary,
     textMuted: AppColors.textMuted,
-    border: AppColors.border,
-    surfaceMuted: AppColors.surfaceMuted,
-  );
-
-  static const dark = AppPalette(
-    success: Color(0xFF47CD89),
-    warning: Color(0xFFFDB022),
-    info: Color(0xFF53B1FD),
-    textSecondary: AppColors.textSecondaryDark,
-    textMuted: AppColors.textMutedDark,
-    border: AppColors.borderDark,
-    surfaceMuted: AppColors.surfaceMutedDark,
+    border: AppColors.seamLight,
+    surfaceMuted: AppColors.concreteMuted,
+    ruta: AppColors.rutaLight,
   );
 
   final Color success;
+
+  /// Ámbar de lo pendiente: por cobrar, indicaciones y avisos.
   final Color warning;
   final Color info;
   final Color textSecondary;
   final Color textMuted;
+
+  /// Costura de 1 px que separa secciones (no hay cajas con borde).
   final Color border;
 
-  /// Fondo de chips, skeletons y bloques secundarios dentro de una card.
+  /// Fondo de skeletons, avatares y bloques pulsados.
   final Color surfaceMuted;
+
+  /// Trazo de la ruta en el mapa.
+  final Color ruta;
+
+  Color get plate => AppColors.plate;
+  Color get plateInk => AppColors.plateInk;
 
   @override
   AppPalette copyWith({
@@ -93,6 +112,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? textMuted,
     Color? border,
     Color? surfaceMuted,
+    Color? ruta,
   }) => AppPalette(
     success: success ?? this.success,
     warning: warning ?? this.warning,
@@ -101,6 +121,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     textMuted: textMuted ?? this.textMuted,
     border: border ?? this.border,
     surfaceMuted: surfaceMuted ?? this.surfaceMuted,
+    ruta: ruta ?? this.ruta,
   );
 
   @override
@@ -114,11 +135,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       border: Color.lerp(border, other.border, t)!,
       surfaceMuted: Color.lerp(surfaceMuted, other.surfaceMuted, t)!,
+      ruta: Color.lerp(ruta, other.ruta, t)!,
     );
   }
 }
 
 extension AppPaletteContext on BuildContext {
-  /// Colores semánticos del tema actual (claro u oscuro).
+  /// Colores semánticos del tema actual (oscuro o claro).
   AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 }

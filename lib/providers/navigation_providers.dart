@@ -1,22 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:taxivip_driver/core/config/env.dart';
-import 'package:taxivip_driver/data/sources/google_places_api.dart';
-import 'package:taxivip_driver/data/sources/photon_place_search.dart';
-import 'package:taxivip_driver/data/sources/place_search.dart';
-import 'package:taxivip_driver/services/navigation_launcher.dart';
+import 'package:taxivip_driver/data/sources/google_routes_api.dart';
 
-/// Google Places si hay `GOOGLE_MAPS_API_KEY`; si no, Photon (OpenStreetMap,
-/// gratuito y sin key).
-final placeSearchProvider = Provider<PlaceSearch>((ref) {
-  if (Env.googleMapsApiKey.isNotEmpty) {
-    return GooglePlacesApi(apiKey: Env.googleMapsApiKey);
-  }
-  return PhotonPlaceSearch();
-});
-
-final navigationLauncherProvider = Provider<NavigationLauncher>((ref) {
-  return const NavigationLauncher();
+/// Routes API para dibujar la ruta por calles; null sin `GOOGLE_MAPS_API_KEY`.
+final googleRoutesApiProvider = Provider<GoogleRoutesApi?>((ref) {
+  if (Env.googleMapsApiKey.isEmpty) return null;
+  return GoogleRoutesApi(apiKey: Env.googleMapsApiKey);
 });
 
 /// Motivo por el que no se pudo obtener la ubicación del conductor.

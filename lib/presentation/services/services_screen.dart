@@ -4,13 +4,16 @@ import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
+import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 import 'package:taxivip_driver/data/models/servicio.dart';
 import 'package:taxivip_driver/presentation/services/service_sheet.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/drawer_page.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/plate.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/route_stops.dart';
-import 'package:taxivip_driver/presentation/widgets/ui/section_card.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/section.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/state_views.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/status_badge.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/tap_card.dart';
 import 'package:taxivip_driver/providers/navigation_providers.dart';
 import 'package:taxivip_driver/providers/servicios_providers.dart';
 
@@ -46,9 +49,12 @@ class ServicesScreen extends ConsumerWidget {
                 child: SectionHeader(
                   title: 'Asignados',
                   trailing: serviciosAsync.value?.isNotEmpty ?? false
-                      ? AppBadge(
-                          label: '${serviciosAsync.value!.length}',
-                          color: Theme.of(context).colorScheme.primary,
+                      ? Text(
+                          '${serviciosAsync.value!.length}',
+                          style: AppTextStyles.plate(
+                            20,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
                         )
                       : null,
                 ),
@@ -101,9 +107,12 @@ class ServicesScreen extends ConsumerWidget {
                           itemCount: servicios.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: AppSpacing.sm),
-                          itemBuilder: (context, index) => _ServiceCard(
+                          itemBuilder: (context, index) => _ServiceRow(
                             servicio: servicios[index],
                             posicion: posicion,
+                            // La lista viene ordenada por hora: el primero
+                            // es el que sigue.
+                            proximo: index == 0,
                             onTap: () =>
                                 showServiceSheet(context, servicios[index]),
                           ),
@@ -118,20 +127,24 @@ class ServicesScreen extends ConsumerWidget {
   }
 }
 
-class _ServiceCard extends StatelessWidget {
-  const _ServiceCard({
+/// Fila de un servicio. El próximo ([proximo]) se levanta: placa con la hora,
+/// recorrido completo y distancia; los demás quedan en una línea atenuada.
+class _ServiceRow extends StatelessWidget {
+  const _ServiceRow({
     required this.servicio,
     required this.posicion,
+    required this.proximo,
     required this.onTap,
   });
 
   static final _hora = DateFormat('HH:mm');
-  static final _fecha = DateFormat('dd/MM/yyyy');
+  static final _fecha = DateFormat('dd/MM');
 
   final Servicio servicio;
 
   /// Posición actual del conductor (null sin GPS o permiso).
   final Position? posicion;
+  final bool proximo;
   final VoidCallback onTap;
 
   /// Distancia en línea recta hasta el recojo. El tiempo y los km por calles
@@ -147,17 +160,15 @@ class _ServiceCard extends StatelessWidget {
       lat,
       lng,
     );
-    final distancia = metros < 1000
+    return metros < 1000
         ? '${metros.round()} m'
         : '${(metros / 1000).toStringAsFixed(1)} km';
-    return distancia;
   }
 
   /// "Hoy" / "Mañana" o la fecha.
   static String _dia(DateTime fecha) {
     final hoy = DateUtils.dateOnly(DateTime.now());
-    final dia = DateUtils.dateOnly(fecha);
-    final diff = dia.difference(hoy).inDays;
+    final diff = DateUtils.dateOnly(fecha).difference(hoy).inDays;
     if (diff == 0) return 'Hoy';
     if (diff == 1) return 'Mañana';
     return _fecha.format(fecha);
@@ -165,98 +176,115 @@ class _ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return TapCard(
+      onTap: onTap,
+      child: proximo ? _destacado(context) : _compacto(context),
+    );
+  }
+
+  Widget _destacado(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
     final palette = context.palette;
     final fecha = servicio.fechaHoraRecojo;
     final estado = servicio.estado;
     final tipo = servicio.tipoServicio;
     final distancia = _distanciaAlRecojo();
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Plate(
+              caption: fecha == null ? 'Recojo' : 'Recojo ${_dia(fecha)}',
+              figure: fecha == null ? '—' : _hora.format(fecha),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (estado != null) StatusBadge(estado: estado),
+                  if (tipo != null && tipo.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    ServiceTypeBadge(tipo: tipo),
+                  ],
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    distancia == null
+                        ? 'Distancia no disponible'
+                        : 'A $distancia en línea recta',
+                    style: distancia == null
+                        ? textTheme.bodySmall?.copyWith(
+                            color: palette.textMuted,
+                          )
+                        : textTheme.titleSmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        RouteStops(
+          origen: servicio.origen?.direccion,
+          destino: servicio.destino?.direccion,
+        ),
+      ],
+    );
+  }
+
+  Widget _compacto(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final palette = context.palette;
+    final fecha = servicio.fechaHoraRecojo;
+    final estado = servicio.estado;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 64,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              fecha == null ? '—' : _hora.format(fecha),
-                              style: textTheme.titleLarge,
-                            ),
-                            if (fecha != null) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              Text(_dia(fecha), style: textTheme.bodySmall),
-                            ],
-                          ],
-                        ),
-                        if (tipo != null && tipo.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          ServiceTypeBadge(tipo: tipo),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (estado != null) StatusBadge(estado: estado),
-                ],
+              Text(
+                fecha == null ? '—' : _hora.format(fecha),
+                style: AppTextStyles.plate(24, color: palette.textSecondary),
               ),
-              const SizedBox(height: AppSpacing.md),
-              RouteStops(
-                origen: servicio.origen?.direccion,
-                destino: servicio.destino?.direccion,
-                compact: true,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Divider(),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Icon(
-                    Icons.near_me_outlined,
-                    size: 18,
-                    color: distancia == null
-                        ? palette.textMuted
-                        : colorScheme.secondary,
+              if (fecha != null)
+                Text(
+                  _dia(fecha),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: palette.textMuted,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      distancia == null
-                          ? 'Distancia no disponible'
-                          : 'Recojo a $distancia en línea recta',
-                      style: distancia == null
-                          ? textTheme.bodySmall
-                          : textTheme.labelLarge,
-                    ),
-                  ),
-                  Text(
-                    'Ver detalle',
-                    style: textTheme.labelMedium?.copyWith(
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: colorScheme.primary,
-                  ),
-                ],
-              ),
+                ),
             ],
           ),
         ),
-      ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Atenuado: lo que manda es el próximo servicio.
+              Opacity(
+                opacity: 0.75,
+                child: RouteStops(
+                  origen: servicio.origen?.direccion,
+                  destino: servicio.destino?.direccion,
+                  compact: true,
+                ),
+              ),
+              if (estado != null) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                StatusBadge(estado: estado),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

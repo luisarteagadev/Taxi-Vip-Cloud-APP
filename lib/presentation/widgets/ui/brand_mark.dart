@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
+import 'package:taxivip_driver/core/theme/app_text_styles.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/plate.dart';
 
-/// Logo de la app: icono en un contenedor de marca + nombre.
+/// El nombre de la app como placa: "TAXI VIP", y debajo para quién es.
 class BrandMark extends StatelessWidget {
   const BrandMark({this.subtitle, super.key});
 
@@ -9,36 +12,36 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: colorScheme.primary,
-            borderRadius: AppRadius.lgAll,
+    return Semantics(
+      label: 'TaxiVip Driver',
+      excludeSemantics: subtitle == null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Plate(
+            caption: 'Perú',
+            figure: 'TAXI VIP',
+            semanticsLabel: 'TaxiVip Driver',
           ),
-          child: Icon(
-            Icons.local_taxi_rounded,
-            size: 34,
-            color: colorScheme.onPrimary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text('TaxiVip Driver', style: textTheme.headlineSmall),
-        if (subtitle != null) ...[
-          const SizedBox(height: AppSpacing.xxs),
+          const SizedBox(height: AppSpacing.sm),
           Text(
-            subtitle!,
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium,
+            'CONDUCTOR',
+            style: AppTextStyles.caps(
+              textTheme.labelMedium,
+            )?.copyWith(color: context.palette.textSecondary, letterSpacing: 3),
           ),
+          if (subtitle != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium,
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

@@ -21,17 +21,17 @@ class AppSpacing {
 class AppRadius {
   const AppRadius._();
 
-  /// Badges y chips pequeños.
-  static const double sm = 8;
+  /// Placas pequeñas, chips y badges.
+  static const double sm = 4;
 
-  /// Botones, inputs, snackbars.
-  static const double md = 12;
+  /// Botones (láminas), inputs, snackbars.
+  static const double md = 6;
 
-  /// Cards y mapas.
-  static const double lg = 16;
+  /// Mapas y placas grandes.
+  static const double lg = 8;
 
   /// Hojas inferiores y diálogos.
-  static const double xl = 24;
+  static const double xl = 14;
 
   static const BorderRadius smAll = BorderRadius.all(Radius.circular(sm));
   static const BorderRadius mdAll = BorderRadius.all(Radius.circular(md));
@@ -44,8 +44,8 @@ class AppShadows {
   const AppShadows._();
 
   static const List<BoxShadow> floating = [
-    BoxShadow(color: Color(0x14101828), blurRadius: 16, offset: Offset(0, 4)),
-    BoxShadow(color: Color(0x0A101828), blurRadius: 4, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 4)),
+    BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1)),
   ];
 }
 

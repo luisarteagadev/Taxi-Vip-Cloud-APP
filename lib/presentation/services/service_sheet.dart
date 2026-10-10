@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
 import 'package:taxivip_driver/data/models/servicio.dart';
 import 'package:taxivip_driver/presentation/widgets/route_map.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/app_button.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/bottom_action_bar.dart';
-import 'package:taxivip_driver/presentation/widgets/ui/info_tile.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/plate.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/route_stops.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/status_badge.dart';
 import 'package:taxivip_driver/providers/servicios_providers.dart';
@@ -29,6 +28,18 @@ Future<void> showServiceSheet(BuildContext context, Servicio servicio) {
 class ServiceSheet extends ConsumerWidget {
   const ServiceSheet({required this.servicio, super.key});
 
+  static final _hora = DateFormat('HH:mm');
+  static final _fecha = DateFormat('dd/MM');
+
+  /// "hoy" / "mañana" o la fecha.
+  static String _dia(DateTime fecha) {
+    final hoy = DateUtils.dateOnly(DateTime.now());
+    final diff = DateUtils.dateOnly(fecha).difference(hoy).inDays;
+    if (diff == 0) return 'hoy';
+    if (diff == 1) return 'mañana';
+    return _fecha.format(fecha);
+  }
+
   final Servicio servicio;
 
   @override
@@ -38,6 +49,7 @@ class ServiceSheet extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final tipo = servicio.tipoServicio;
     final estado = servicio.estado;
+    final fecha = servicio.fechaHoraRecojo;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -55,23 +67,37 @@ class ServiceSheet extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Plate(
+                      caption: fecha == null
+                          ? 'Recojo'
+                          : 'Recojo ${_dia(fecha)}',
+                      figure: fecha == null ? '—' : _hora.format(fecha),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
-                      child: Text(
-                        'Servicio asignado',
-                        style: textTheme.titleLarge,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              'Servicio asignado',
+                              style: textTheme.titleLarge,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xxs),
+                          if (estado != null) StatusBadge(estado: estado),
+                          if (tipo != null && tipo.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            ServiceTypeBadge(tipo: tipo),
+                          ],
+                        ],
                       ),
                     ),
-                    if (estado != null) StatusBadge(estado: estado),
                   ],
                 ),
-                if (tipo != null && tipo.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ServiceTypeBadge(tipo: tipo),
-                  ),
-                ],
                 const SizedBox(height: AppSpacing.md),
                 ClipRRect(
                   borderRadius: AppRadius.lgAll,
@@ -90,6 +116,7 @@ class ServiceSheet extends ConsumerWidget {
                         servicio.destino?.lat,
                         servicio.destino?.lng,
                       ),
+                      haciaDestino: estado == 'en_curso',
                     ),
                   ),
                 ),
@@ -119,8 +146,6 @@ class ServiceSheet extends ConsumerWidget {
 class _TripInfo extends StatelessWidget {
   const _TripInfo({required this.servicio, required this.estimacion});
 
-  static final _fecha = DateFormat('dd/MM/yyyy HH:mm');
-
   final Servicio servicio;
   final AsyncValue<EstimacionServicio> estimacion;
 
@@ -137,20 +162,12 @@ class _TripInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fecha = servicio.fechaHoraRecojo;
     final sinPosicion =
         estimacion.hasValue && estimacion.value!.posicion == null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InfoTile(
-          icon: Icons.schedule_rounded,
-          iconColor: context.palette.info,
-          label: 'Hora de recojo',
-          value: fecha == null ? null : _fecha.format(fecha),
-        ),
-        const SizedBox(height: AppSpacing.lg),
         RouteStops(
           origenLabel: 'Recojo',
           destinoLabel: 'Destino',

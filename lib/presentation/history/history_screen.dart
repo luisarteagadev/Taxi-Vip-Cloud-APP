@@ -6,12 +6,14 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
+import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 import 'package:taxivip_driver/data/models/servicio.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/app_snackbar.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/drawer_page.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/route_stops.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/state_views.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/status_badge.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/tap_card.dart';
 import 'package:taxivip_driver/providers/historial_providers.dart';
 import 'package:taxivip_driver/services/backend_api.dart';
 
@@ -177,7 +179,7 @@ class _Lista extends ConsumerWidget {
             );
           }
           final servicio = items[index];
-          return _HistoryCard(
+          return _HistoryRow(
             servicio: servicio,
             onTap: () => context.push('/historial/${servicio.id}'),
           );
@@ -187,8 +189,10 @@ class _Lista extends ConsumerWidget {
   }
 }
 
-class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({required this.servicio, required this.onTap});
+/// Fila de un servicio pasado: hora y día, estado, recorrido y lo que
+/// recibió el conductor, con la cifra alineada a la derecha.
+class _HistoryRow extends StatelessWidget {
+  const _HistoryRow({required this.servicio, required this.onTap});
 
   static final _hora = DateFormat('HH:mm');
   static final _fecha = DateFormat('dd/MM/yyyy');
@@ -208,90 +212,63 @@ class _HistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     final fecha = servicio.terminadoEn ?? servicio.fechaHoraRecojo;
     final estado = servicio.estado;
     final tipo = servicio.tipoServicio;
     final pago = servicio.pagoConductor;
     final medio = servicio.medioPago;
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return TapCard(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              fecha == null ? '—' : _hora.format(fecha),
-                              style: textTheme.titleLarge,
-                            ),
-                            if (fecha != null) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              Text(_dia(fecha), style: textTheme.bodySmall),
-                            ],
-                          ],
-                        ),
-                        if (tipo != null && tipo.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          ServiceTypeBadge(tipo: tipo),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (estado != null) StatusBadge(estado: estado),
-                ],
+              Text(
+                fecha == null ? '—' : _hora.format(fecha),
+                style: AppTextStyles.plate(26, color: onSurface),
               ),
-              const SizedBox(height: AppSpacing.md),
-              RouteStops(
-                origen: servicio.origen?.direccion,
-                destino: servicio.destino?.direccion,
-                compact: true,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Divider(),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Icon(
-                    Icons.account_balance_wallet_outlined,
-                    size: 18,
-                    color: context.palette.success,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      [
-                        if (pago != null)
-                          'Recibiste S/ ${pago.toStringAsFixed(2)}'
-                        else
-                          'Monto no disponible',
-                        if (medio != null) medioPagoLabel(medio),
-                      ].join(' · '),
-                      style: textTheme.labelLarge,
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: colorScheme.primary,
-                  ),
-                ],
+              if (fecha != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                Text(_dia(fecha), style: textTheme.bodySmall),
+              ],
+              const Spacer(),
+              Text(
+                pago == null ? '—' : 'S/ ${pago.toStringAsFixed(2)}',
+                style: AppTextStyles.plate(
+                  26,
+                  color: pago == null ? palette.textMuted : onSurface,
+                ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            children: [
+              if (estado != null) Flexible(child: StatusBadge(estado: estado)),
+              if (tipo != null && tipo.isNotEmpty) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Flexible(child: ServiceTypeBadge(tipo: tipo)),
+              ],
+              const Spacer(),
+              Text(
+                medio == null ? 'Recibiste' : medioPagoLabel(medio),
+                style: textTheme.bodySmall,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          RouteStops(
+            origen: servicio.origen?.direccion,
+            destino: servicio.destino?.direccion,
+            compact: true,
+          ),
+        ],
       ),
     );
   }

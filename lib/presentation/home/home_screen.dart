@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
+import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/drawer_page.dart';
-import 'package:taxivip_driver/presentation/widgets/ui/section_card.dart';
+import 'package:taxivip_driver/presentation/widgets/ui/section.dart';
 import 'package:taxivip_driver/providers/conductor_providers.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -34,43 +35,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onRefresh: () => ref.refresh(resumenHoyProvider.future),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: AppSpacing.page,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           children: [
-            _AvailabilityCard(
+            _Disponibilidad(
               disponible: _disponible,
               onChanged: (value) => setState(() => _disponible = value),
             ),
-            const SizedBox(height: AppSpacing.xl),
-            const SectionHeader(title: 'Resumen de hoy'),
-            Row(
+            Section(
+              title: 'Hoy',
+              spacing: 0,
               children: [
-                Expanded(
-                  child: _StatCard(
-                    icon: Icons.local_taxi_outlined,
-                    color: Theme.of(context).colorScheme.primary,
-                    label: 'Servicios de hoy',
-                    value: valor((r) => '${r.servicios}'),
-                  ),
+                _Cifra(
+                  label: 'Servicios',
+                  value: valor((r) => '${r.servicios}'),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _StatCard(
-                    icon: Icons.payments_outlined,
-                    color: context.palette.success,
-                    label: 'Ingresos de hoy',
-                    value: valor((r) => 'S/ ${r.ingresos.toStringAsFixed(2)}'),
-                  ),
+                const Divider(),
+                _Cifra(
+                  label: 'Ingresos',
+                  value: valor((r) => 'S/ ${r.ingresos.toStringAsFixed(2)}'),
                 ),
+                if (resumen.hasError) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'No se pudo cargar el resumen. Desliza hacia abajo para '
+                    'reintentar.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ],
             ),
-            if (resumen.hasError) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'No se pudo cargar el resumen. Desliza hacia abajo para '
-                'reintentar.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
           ],
         ),
       ),
@@ -78,9 +71,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Estado del turno: disponible / no disponible (interruptor local).
-class _AvailabilityCard extends StatelessWidget {
-  const _AvailabilityCard({required this.disponible, required this.onChanged});
+/// Estado del turno: disponible / no disponible (interruptor local). Toda la
+/// fila se toca.
+class _Disponibilidad extends StatelessWidget {
+  const _Disponibilidad({required this.disponible, required this.onChanged});
 
   final bool disponible;
   final ValueChanged<bool> onChanged;
@@ -89,83 +83,74 @@ class _AvailabilityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final palette = context.palette;
-    final color = disponible ? palette.success : palette.textMuted;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Row(
-          children: [
-            AnimatedContainer(
-              duration: AppDurations.normal,
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: AppRadius.mdAll,
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!disponible),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+          child: Row(
+            children: [
+              // Marca de estado: cuadro lleno verde si está disponible.
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: disponible ? palette.success : null,
+                  border: disponible
+                      ? null
+                      : Border.all(color: palette.textMuted, width: 2),
+                ),
               ),
-              child: Icon(
-                disponible ? Icons.wifi_tethering : Icons.portable_wifi_off,
-                color: color,
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      disponible ? 'Disponible' : 'No disponible',
+                      style: textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text('Última ubicación: —', style: textTheme.bodySmall),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    disponible ? 'Disponible' : 'No disponible',
-                    style: textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 2),
-                  Text('Última ubicación: —', style: textTheme.bodySmall),
-                ],
-              ),
-            ),
-            Switch(value: disponible, onChanged: onChanged),
-          ],
+              Switch(value: disponible, onChanged: onChanged),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
-    required this.color,
-    required this.label,
-    required this.value,
-  });
+/// Fila de cifra del día: rótulo a la izquierda, cifra de placa a la derecha.
+class _Cifra extends StatelessWidget {
+  const _Cifra({required this.label, required this.value});
 
-  final IconData icon;
-  final Color color;
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    return Card(
+
+    return MergeSemantics(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: AppRadius.mdAll,
+            Expanded(child: Text(label, style: textTheme.titleMedium)),
+            Text(
+              value,
+              style: AppTextStyles.plate(
+                34,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
-              child: Icon(icon, size: 20, color: color),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(label, style: textTheme.labelMedium),
-            const SizedBox(height: AppSpacing.xxs),
-            Text(value, style: textTheme.headlineSmall),
           ],
         ),
       ),

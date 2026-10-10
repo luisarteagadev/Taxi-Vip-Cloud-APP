@@ -8,10 +8,10 @@ import 'package:taxivip_driver/presentation/auth/forgot_password_screen.dart';
 import 'package:taxivip_driver/presentation/auth/login_screen.dart';
 import 'package:taxivip_driver/presentation/history/history_screen.dart';
 import 'package:taxivip_driver/presentation/home/home_screen.dart';
-import 'package:taxivip_driver/presentation/navigation/navigation_screen.dart';
 import 'package:taxivip_driver/presentation/profile/profile_screen.dart';
 import 'package:taxivip_driver/presentation/services/active_service_screen.dart';
 import 'package:taxivip_driver/presentation/services/services_screen.dart';
+import 'package:taxivip_driver/presentation/services/trip_navigation_screen.dart';
 import 'package:taxivip_driver/presentation/splash/splash_screen.dart';
 import 'package:taxivip_driver/providers/auth_providers.dart';
 
@@ -64,10 +64,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/servicio/:id',
         builder: (context, state) =>
             ActiveServiceScreen(servicioId: state.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: '/navigation',
-        builder: (context, state) => const NavigationScreen(),
+        routes: [
+          // Navegación dentro de la app; devuelve `true` si el conductor
+          // tocó la acción del momento ("Llegué", "Finalicé").
+          GoRoute(
+            path: 'navegar',
+            builder: (context, state) =>
+                TripNavigationScreen(servicioId: state.pathParameters['id']!),
+          ),
+        ],
       ),
       GoRoute(
         path: '/history',

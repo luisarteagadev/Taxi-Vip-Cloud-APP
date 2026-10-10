@@ -10,7 +10,7 @@ class Env {
   );
 
   /// Key de Google Maps Platform. La usan el SDK nativo del mapa (Android lo
-  /// lee en Gradle, iOS en `AppDelegate`) y las llamadas a Places API.
+  /// lee en Gradle, iOS en `AppDelegate`) y las llamadas a Routes API.
   static const String googleMapsApiKey = String.fromEnvironment(
     'GOOGLE_MAPS_API_KEY',
   );
