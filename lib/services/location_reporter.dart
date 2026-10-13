@@ -8,7 +8,7 @@ import 'package:taxivip_driver/providers/navigation_providers.dart';
 import 'package:taxivip_driver/services/backend_api.dart';
 
 /// Cada cuánto se envía la ubicación del conductor al backend.
-const locationReportInterval = Duration(minutes: 3);
+const locationReportInterval = Duration(minutes: 1);
 
 /// Envía la ubicación del conductor al backend (`conductores.ultima_lat` /
 /// `ultima_lng`) cada [locationReportInterval].

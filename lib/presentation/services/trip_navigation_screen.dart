@@ -10,6 +10,7 @@ import 'package:taxivip_driver/core/theme/app_spacing.dart';
 import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 import 'package:taxivip_driver/data/models/servicio.dart';
 import 'package:taxivip_driver/presentation/services/active_service_screen.dart';
+import 'package:taxivip_driver/presentation/widgets/panic_button.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/app_button.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/plate.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/state_views.dart';
@@ -295,6 +296,7 @@ class _TripNavigationScreenState extends ConsumerState<TripNavigationScreen> {
               onAccion: () => Navigator.of(context).pop(true),
               onSalir: () => Navigator.of(context).pop(false),
               hora: _hora,
+              servicioId: widget.servicioId,
             ),
           ],
         ),
@@ -315,6 +317,7 @@ class _PanelNavegacion extends StatelessWidget {
     required this.onAccion,
     required this.onSalir,
     required this.hora,
+    required this.servicioId,
   });
 
   final bool haciaDestino;
@@ -325,6 +328,7 @@ class _PanelNavegacion extends StatelessWidget {
   final VoidCallback onAccion;
   final VoidCallback onSalir;
   final DateFormat hora;
+  final String servicioId;
 
   static String _minutos(double segundos) {
     final min = (segundos / 60).ceil();
@@ -400,6 +404,7 @@ class _PanelNavegacion extends StatelessWidget {
                       ],
                     ),
                   ),
+                  PanicButton(servicioId: servicioId),
                   IconButton(
                     onPressed: onSalir,
                     tooltip: 'Salir de la navegación',

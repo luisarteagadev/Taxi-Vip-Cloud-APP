@@ -1,7 +1,7 @@
-/// Servicio del conductor para las listas: sus asignados (Servicios) y sus
-/// servicios pasados (Historial). Nunca trae el pasajero ni la tarifa que
-/// paga el cliente. Todos salvo `id` son opcionales porque la central puede
-/// dejarlos vacíos.
+/// Servicio del conductor para las listas: sus asignados (Servicios), sus
+/// servicios pasados (Historial) y los de hoy con su tarifa y comisión
+/// (Ingresos del día). Nunca trae el pasajero. Todos salvo `id` son
+/// opcionales porque la central puede dejarlos vacíos.
 class Servicio {
   const Servicio({
     required this.id,
@@ -14,10 +14,14 @@ class Servicio {
     this.destino,
     this.pagoConductor,
     this.medioPago,
+    this.tarifa,
+    this.comision,
+    this.reembolsos,
   });
 
-  /// Desde el backend (`GET /conductor/historial`), que sí trae lo que
-  /// recibió el conductor.
+  /// Desde el backend: `GET /conductor/historial` (trae lo que recibió el
+  /// conductor) o `GET /conductor/ingresos` (además tarifa y comisión; ahí lo
+  /// del conductor se llama `neto`).
   factory Servicio.fromMap(Map<String, dynamic> map) => Servicio(
     id: map['id'].toString(),
     estado: map['estado']?.toString(),
@@ -27,8 +31,11 @@ class Servicio {
     tipoVehiculo: map['tipo_vehiculo']?.toString(),
     origen: Parada.fromMap(map['origen']),
     destino: Parada.fromMap(map['destino']),
-    pagoConductor: _toDouble(map['pago_conductor']),
+    pagoConductor: _toDouble(map['pago_conductor'] ?? map['neto']),
     medioPago: map['medio_pago']?.toString(),
+    tarifa: _toDouble(map['tarifa']),
+    comision: _toDouble(map['comision']),
+    reembolsos: _toDouble(map['reembolsos']),
   );
 
   /// Desde una fila de `servicios` en Supabase (la RLS del conductor le deja
@@ -79,6 +86,12 @@ class Servicio {
 
   /// `efectivo`, `yape`, `plin`, `tarjeta` o `credito_corporativo`.
   final String? medioPago;
+
+  /// Lo que pagó el cliente, la comisión de la empresa (20 %) y los peajes o
+  /// parqueos que se le devuelven completos. Solo en Ingresos del día.
+  final double? tarifa;
+  final double? comision;
+  final double? reembolsos;
 }
 
 /// Origen o destino de un servicio.

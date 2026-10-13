@@ -124,6 +124,19 @@ class BackendApi {
   Future<Map<String, dynamic>> resumenHoy() =>
       _get<Map<String, dynamic>>('/conductor/resumen-hoy');
 
+  /// Alerta de pánico (`POST /conductor/panico`): la central recibe dónde
+  /// está el conductor y, si lo hay, el servicio en curso. Ruta pendiente en
+  /// el backend; el contrato está en docs/PANICO.md.
+  Future<void> enviarPanico({
+    required double lat,
+    required double lng,
+    String? servicioId,
+  }) => _post('/conductor/panico', {
+    'lat': lat,
+    'lng': lng,
+    'servicio_id': ?servicioId,
+  });
+
   static BackendException _mapError(DioException e) {
     final response = e.response;
     if (response == null) {

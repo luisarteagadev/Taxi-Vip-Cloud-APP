@@ -9,6 +9,7 @@ import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
 import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 import 'package:taxivip_driver/data/models/servicio.dart';
+import 'package:taxivip_driver/presentation/widgets/panic_button.dart';
 import 'package:taxivip_driver/presentation/widgets/route_map.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/app_button.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/app_snackbar.dart';
@@ -294,6 +295,12 @@ class _ActiveServiceScreenState extends ConsumerState<ActiveServiceScreen> {
           _ when widget.desdeHistorial => 'Detalle del servicio',
           _ => 'Servicio en curso',
         }),
+        // Desde el Historial es un servicio pasado: no hay a quién alertar.
+        actions: [
+          if (!widget.desdeHistorial)
+            PanicButton(servicioId: widget.servicioId),
+          const SizedBox(width: AppSpacing.xs),
+        ],
       ),
       body: switch ((detalle, error)) {
         // La central lo canceló o reasignó: los datos viejos ya no sirven.

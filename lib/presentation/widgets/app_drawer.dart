@@ -146,11 +146,11 @@ const _sections = [
     selectedIcon: Icons.local_taxi_rounded,
     route: '/services',
   ),
-  // TODO(earnings): habilitar cuando exista el módulo de ingresos.
   _Section(
     label: 'Ingresos del día',
     icon: Icons.payments_outlined,
     selectedIcon: Icons.payments_rounded,
+    route: '/earnings',
   ),
   _Section(
     label: 'Historial',

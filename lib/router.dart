@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:taxivip_driver/presentation/auth/forgot_password_screen.dart';
 import 'package:taxivip_driver/presentation/auth/login_screen.dart';
+import 'package:taxivip_driver/presentation/earnings/earnings_screen.dart';
 import 'package:taxivip_driver/presentation/history/history_screen.dart';
 import 'package:taxivip_driver/presentation/home/home_screen.dart';
 import 'package:taxivip_driver/presentation/profile/profile_screen.dart';
@@ -73,6 +74,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 TripNavigationScreen(servicioId: state.pathParameters['id']!),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/earnings',
+        builder: (context, state) => const EarningsScreen(),
       ),
       GoRoute(
         path: '/history',
