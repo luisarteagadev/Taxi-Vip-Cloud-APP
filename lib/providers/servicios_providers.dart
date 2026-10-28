@@ -75,9 +75,9 @@ rutaServicioProvider = FutureProvider.autoDispose
 const estadosServicioActivo = ['asignado', 'en_camino', 'llego', 'en_curso'];
 
 /// Servicios asignados al conductor que no terminaron, del recojo más
-/// próximo al más lejano. Son los que aceptó (oferta de la central por
-/// WhatsApp o app); si la central lo reasigna, su asignación pasa a
-/// `expirado` y deja de aparecer. Se leen directo de Supabase: la RLS de la
+/// próximo al más lejano. Son los que aceptó (la oferta le llega a la app,
+/// ver `misOfertasProvider`); si la central lo reasigna, su asignación pasa
+/// a `expirado` y deja de aparecer. Se leen directo de Supabase: la RLS de la
 /// migración 23 le deja leer sus asignaciones y esos servicios.
 final FutureProvider<List<Servicio>> misServiciosProvider =
     FutureProvider.autoDispose<List<Servicio>>((ref) async {

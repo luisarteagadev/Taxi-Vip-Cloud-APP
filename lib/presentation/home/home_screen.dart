@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
 import 'package:taxivip_driver/core/theme/app_text_styles.dart';
+import 'package:taxivip_driver/presentation/services/oferta_card.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/drawer_page.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/section.dart';
 import 'package:taxivip_driver/providers/conductor_providers.dart';
+import 'package:taxivip_driver/providers/ofertas_providers.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -32,11 +34,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       title: 'Inicio',
       isHome: true,
       body: RefreshIndicator(
-        onRefresh: () => ref.refresh(resumenHoyProvider.future),
+        onRefresh: () {
+          ref.invalidate(misOfertasProvider);
+          return ref.refresh(resumenHoyProvider.future);
+        },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           children: [
+            // La oferta vigente, si hay: lo primero que ve al abrir la app.
+            const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.md),
+              child: OfertasActivas(),
+            ),
             _Disponibilidad(
               disponible: _disponible,
               onChanged: (value) => setState(() => _disponible = value),

@@ -6,6 +6,7 @@ import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
 import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 import 'package:taxivip_driver/data/models/servicio.dart';
+import 'package:taxivip_driver/presentation/services/oferta_card.dart';
 import 'package:taxivip_driver/presentation/services/service_sheet.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/drawer_page.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/plate.dart';
@@ -15,9 +16,11 @@ import 'package:taxivip_driver/presentation/widgets/ui/state_views.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/status_badge.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/tap_card.dart';
 import 'package:taxivip_driver/providers/navigation_providers.dart';
+import 'package:taxivip_driver/providers/ofertas_providers.dart';
 import 'package:taxivip_driver/providers/servicios_providers.dart';
 
-/// Servicios asignados al conductor que no terminaron; al tocar uno se abre
+/// Arriba, la oferta vigente (para aceptarla o rechazarla); debajo, los
+/// servicios asignados al conductor que no terminaron. Al tocar uno se abre
 /// su ventana (mapa, tiempos y el botón para ir al servicio).
 class ServicesScreen extends ConsumerWidget {
   const ServicesScreen({super.key});
@@ -32,12 +35,23 @@ class ServicesScreen extends ConsumerWidget {
       title: 'Servicios',
       body: RefreshIndicator(
         onRefresh: () {
-          ref.invalidate(currentPositionProvider);
+          ref
+            ..invalidate(currentPositionProvider)
+            ..invalidate(misOfertasProvider);
           return ref.refresh(misServiciosProvider.future);
         },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            const SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                0,
+              ),
+              sliver: SliverToBoxAdapter(child: OfertasActivas()),
+            ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,

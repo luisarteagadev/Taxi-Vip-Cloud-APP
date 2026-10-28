@@ -43,6 +43,23 @@ Si `GOOGLE_MAPS_API_KEY` tiene valor, la búsqueda usa Google Places automática
 
 La misma key la usan el SDK nativo (Android la inyecta en el manifest desde `android/app/build.gradle.kts`; iOS la lee en `AppDelegate.swift`) y las llamadas HTTP a Places.
 
+### Notificaciones push (ofertas)
+
+Las ofertas, cancelaciones y reasignaciones de la central llegan como
+notificación push (Firebase Cloud Messaging); el conductor acepta o rechaza en
+la app (Inicio o Servicios). Sin Firebase la app funciona igual, pero las
+ofertas solo se ven con la app abierta (se revisan cada 15 s).
+
+1. En la consola de Firebase, crea un proyecto y agrega una app **Android** con
+   el paquete de cada flavor (`applicationId` en `android/app/build.gradle.kts`).
+   Para iOS, agrega la app iOS y sube la llave APNs en *Cloud Messaging*.
+2. De *Configuración del proyecto → Tus apps*, copia en cada
+   `env/<flavor>.json`: `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`,
+   `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_ANDROID_APP_ID` y
+   `FIREBASE_IOS_APP_ID`.
+3. En el backend del panel, configura `FIREBASE_SERVICE_ACCOUNT` (ver el README
+   del panel).
+
 ## Flavors
 
 El proyecto tiene 3 flavors: `dev`, `staging`, `prod` (Android e iOS).

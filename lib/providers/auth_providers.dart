@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:taxivip_driver/services/push_service.dart';
 import 'package:taxivip_driver/services/supabase_client.dart';
 
 /// Roles (`usuarios.rol_id`) que pueden entrar a la app del conductor.
@@ -92,6 +93,8 @@ class AuthController extends AsyncNotifier<void> {
   }
 
   Future<void> signOut() async {
+    // Antes de cerrar la sesión: el backend la pide para soltar el celular.
+    await ref.read(pushServiceProvider).olvidarCelular();
     await ref.read(supabaseClientProvider).auth.signOut();
   }
 }

@@ -3,5 +3,10 @@
   "SUPABASE_ANON_KEY": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
   "GOOGLE_MAPS_API_KEY": "",
   "APP_ENV": "prod",
-  "BACKEND_URL": "https://panel-de-control-backend.vercel.app"
+  "BACKEND_URL": "https://panel-de-control-backend.vercel.app",
+  "FIREBASE_API_KEY": "",
+  "FIREBASE_PROJECT_ID": "",
+  "FIREBASE_MESSAGING_SENDER_ID": "",
+  "FIREBASE_ANDROID_APP_ID": "",
+  "FIREBASE_IOS_APP_ID": ""
 }

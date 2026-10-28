@@ -2,6 +2,8 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <!-- Android 13+: notificaciones push de las ofertas (services/push_service.dart). -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <application android:label="@string/app_name" android:name="${applicationName}" android:icon="@mipmap/ic_launcher">
     <!-- Se completa desde GOOGLE_MAPS_API_KEY de env/<flavor>.json (ver app/build.gradle.kts). -->
     <meta-data android:name="com.google.android.geo.API_KEY" android:value="${googleMapsApiKey}"/>

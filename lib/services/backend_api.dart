@@ -67,6 +67,43 @@ class BackendApi {
     }
   }
 
+  Future<void> _delete(String ruta, Map<String, dynamic> body) async {
+    try {
+      await _dio.delete<void>(ruta, data: body);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Ofertas vigentes del conductor (`GET /conductor/ofertas`): como mucho
+  /// una. Cada una trae el detalle del servicio, `asignacion_id` y
+  /// `vence_en`.
+  Future<List<dynamic>> ofertas() => _get<List<dynamic>>('/conductor/ofertas');
+
+  /// Acepta la oferta (`POST /conductor/ofertas/:asignacionId/aceptar`): el
+  /// servicio queda asignado a él y el pasajero recibe sus datos. 409 si ya
+  /// venció o la tomó otro conductor.
+  Future<void> aceptarOferta(String asignacionId) =>
+      _post('/conductor/ofertas/$asignacionId/aceptar');
+
+  /// Rechaza la oferta: pasa al siguiente conductor.
+  Future<void> rechazarOferta(String asignacionId) =>
+      _post('/conductor/ofertas/$asignacionId/rechazar');
+
+  /// Registra el token de notificaciones de este celular
+  /// (`POST /conductor/dispositivo`): por ahí llegan las ofertas.
+  Future<void> registrarDispositivo({
+    required String token,
+    required String plataforma,
+  }) => _post('/conductor/dispositivo', {
+    'token': token,
+    'plataforma': plataforma,
+  });
+
+  /// Al cerrar sesión: este celular deja de recibir notificaciones.
+  Future<void> quitarDispositivo(String token) =>
+      _delete('/conductor/dispositivo', {'token': token});
+
   /// Guarda la ubicación actual del conductor (`POST /conductor/ubicacion`).
   /// El backend además avisa al pasajero si está a 500 m o menos del recojo.
   Future<void> enviarUbicacion({required double lat, required double lng}) =>

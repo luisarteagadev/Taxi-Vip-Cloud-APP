@@ -19,6 +19,30 @@ class Env {
   /// En dev apunta al backend local vía `adb reverse tcp:3000 tcp:3000`.
   static const String backendUrl = String.fromEnvironment('BACKEND_URL');
 
+  /// Firebase (notificaciones push de ofertas, ver services/push_service.dart).
+  /// Se copian de la consola de Firebase: Configuración del proyecto → Tus
+  /// apps. Si faltan, la app funciona igual pero sin notificaciones: las
+  /// ofertas se ven solo con la app abierta.
+  static const String firebaseApiKey = String.fromEnvironment(
+    'FIREBASE_API_KEY',
+  );
+
+  static const String firebaseProjectId = String.fromEnvironment(
+    'FIREBASE_PROJECT_ID',
+  );
+
+  static const String firebaseMessagingSenderId = String.fromEnvironment(
+    'FIREBASE_MESSAGING_SENDER_ID',
+  );
+
+  static const String firebaseAndroidAppId = String.fromEnvironment(
+    'FIREBASE_ANDROID_APP_ID',
+  );
+
+  static const String firebaseIosAppId = String.fromEnvironment(
+    'FIREBASE_IOS_APP_ID',
+  );
+
   static const String appEnv = String.fromEnvironment(
     'APP_ENV',
     defaultValue: 'dev',
