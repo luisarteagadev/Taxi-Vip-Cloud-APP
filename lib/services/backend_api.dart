@@ -125,6 +125,34 @@ class BackendApi {
     }
   }
 
+  /// "¿Olvidaste tu contraseña?" (`POST /auth/recuperar`, sin sesión): manda
+  /// un código de 6 dígitos al correo si tiene cuenta activa (responde lo
+  /// mismo si no). Devuelve en cuántos segundos se puede pedir otro.
+  Future<int> solicitarRecuperacion(String correo) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/auth/recuperar',
+        data: {'correo': correo},
+      );
+      final segundos = response.data?['reenvio_en'];
+      return segundos is num ? segundos.toInt() : 60;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Cambia la contraseña con el código del correo
+  /// (`POST /auth/recuperar/confirmar`, sin sesión).
+  Future<void> confirmarRecuperacion({
+    required String correo,
+    required String codigo,
+    required String password,
+  }) => _post('/auth/recuperar/confirmar', {
+    'correo': correo,
+    'codigo': codigo,
+    'password': password,
+  });
+
   /// Detalle de un servicio asignado (`GET /conductor/servicios/:id`). 404 si
   /// ya no es suyo (p. ej. la central lo reasignó).
   Future<Map<String, dynamic>> detalleServicio(String servicioId) =>

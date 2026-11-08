@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:taxivip_driver/services/backend_api.dart';
 import 'package:taxivip_driver/services/push_service.dart';
 import 'package:taxivip_driver/services/supabase_client.dart';
 
@@ -85,11 +86,37 @@ class AuthController extends AsyncNotifier<void> {
     });
   }
 
-  Future<void> sendPasswordResetEmail(String email) async {
+  /// Pide el código de 6 dígitos para cambiar la contraseña (lo envía el
+  /// backend desde el correo de la empresa). Devuelve en cuántos segundos se
+  /// puede pedir otro, o null si hubo un error (queda en [state]).
+  Future<int?> solicitarCodigoRecuperacion(String email) async {
+    int? reenvioEn;
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(supabaseClientProvider).auth.resetPasswordForEmail(email);
+      reenvioEn = await ref
+          .read(backendApiProvider)
+          .solicitarRecuperacion(email);
     });
+    return reenvioEn;
+  }
+
+  /// Cambia la contraseña con el código. Devuelve si se cambió.
+  Future<bool> cambiarContrasena({
+    required String email,
+    required String codigo,
+    required String password,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref
+          .read(backendApiProvider)
+          .confirmarRecuperacion(
+            correo: email,
+            codigo: codigo,
+            password: password,
+          ),
+    );
+    return !state.hasError;
   }
 
   Future<void> signOut() async {
@@ -111,6 +138,7 @@ String mapAuthError(Object error) {
   if (error is AccountDisabledException) {
     return 'Tu cuenta está deshabilitada. Comunícate con la central.';
   }
+  if (error is BackendException) return error.mensaje;
   if (error is AuthException) {
     switch (error.message) {
       case 'Invalid login credentials':
