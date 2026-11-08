@@ -106,8 +106,24 @@ class BackendApi {
 
   /// Guarda la ubicación actual del conductor (`POST /conductor/ubicacion`).
   /// El backend además avisa al pasajero si está a 500 m o menos del recojo.
-  Future<void> enviarUbicacion({required double lat, required double lng}) =>
-      _post('/conductor/ubicacion', {'lat': lat, 'lng': lng});
+  ///
+  /// Devuelve `en_turno`: si debe seguir enviándola en segundo plano (está en
+  /// su turno o tiene un viaje activo). `null` si el backend no lo dice.
+  Future<bool?> enviarUbicacion({
+    required double lat,
+    required double lng,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/conductor/ubicacion',
+        data: {'lat': lat, 'lng': lng},
+      );
+      final enTurno = response.data?['en_turno'];
+      return enTurno is bool ? enTurno : null;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
 
   /// Detalle de un servicio asignado (`GET /conductor/servicios/:id`). 404 si
   /// ya no es suyo (p. ej. la central lo reasignó).

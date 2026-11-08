@@ -112,8 +112,8 @@ class Parada {
   }
 }
 
-/// Distancia y tiempo de manejo de un tramo (OpenRouteService, sin tráfico
-/// en tiempo real).
+/// Distancia y tiempo de manejo de un tramo (Google Maps en el backend, sin
+/// tráfico en tiempo real).
 class Tramo {
   const Tramo({required this.distanciaKm, required this.duracionMin});
 
