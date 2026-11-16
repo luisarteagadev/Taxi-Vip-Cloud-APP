@@ -7,7 +7,7 @@ La sección **Ingresos del día** de la app del conductor (spec §7.6, RF-C08) m
 
 Se pide una **ruta nueva** (sin cambiar las existentes). Solo cubre el día de hoy: los días anteriores se ven en el Historial.
 
-## `GET /conductor/ingresos` (pendiente)
+## `GET /conductor/ingresos` (implementada; la app la usa desde el 16-nov-2026)
 
 Misma autenticación que el resto de `/conductor/...` (`Authorization: Bearer <token de Supabase>`, middleware `soloConductor`). No lleva parámetros: es **hoy en hora de Lima**.
 

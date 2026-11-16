@@ -8,7 +8,6 @@ import 'package:taxivip_driver/core/theme/app_colors.dart';
 import 'package:taxivip_driver/core/theme/app_spacing.dart';
 import 'package:taxivip_driver/core/theme/app_text_styles.dart';
 import 'package:taxivip_driver/data/models/servicio.dart';
-import 'package:taxivip_driver/presentation/widgets/ui/app_snackbar.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/drawer_page.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/plate.dart';
 import 'package:taxivip_driver/presentation/widgets/ui/route_stops.dart';
@@ -110,7 +109,6 @@ class _Contenido extends StatelessWidget {
         AppSpacing.xl,
       ),
       children: [
-        if (ingresosDeEjemplo) const _AvisoEjemplo(),
         // Cabecera: el día y la cifra que manda.
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
@@ -157,16 +155,8 @@ class _Contenido extends StatelessWidget {
             for (final servicio in ingresos.items)
               _ServicioIngreso(
                 servicio: servicio,
-                onTap: () {
-                  if (ingresosDeEjemplo) {
-                    showAppSnackBar(
-                      context,
-                      'Es un servicio de ejemplo: no tiene detalle.',
-                    );
-                    return;
-                  }
-                  unawaited(context.push('/historial/${servicio.id}'));
-                },
+                onTap: () =>
+                    unawaited(context.push('/historial/${servicio.id}')),
               ),
           ],
         ),
@@ -176,46 +166,6 @@ class _Contenido extends StatelessWidget {
 }
 
 /// Avisa que las cifras no son reales mientras el backend no tenga la ruta.
-class _AvisoEjemplo extends StatelessWidget {
-  const _AvisoEjemplo();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(left: BorderSide(color: palette.warning, width: 3)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.only(left: AppSpacing.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'DATOS DE EJEMPLO',
-                style: AppTextStyles.caps(
-                  textTheme.labelSmall,
-                )?.copyWith(color: palette.warning),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Tus ingresos reales aparecerán aquí cuando el sistema '
-                'esté listo.',
-                style: textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Fila del resumen: rótulo a la izquierda, monto a la derecha.
 class _Fila extends StatelessWidget {
   const _Fila({required this.label, required this.valor});
 

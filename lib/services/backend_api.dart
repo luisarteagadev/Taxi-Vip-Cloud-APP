@@ -218,6 +218,46 @@ class BackendApi {
   Future<Map<String, dynamic>> resumenHoy() =>
       _get<Map<String, dynamic>>('/conductor/resumen-hoy');
 
+  /// Ingresos del día (`GET /conductor/ingresos`): `{fecha, resumen, items}`
+  /// con tarifa, comisión y neto de cada servicio de hoy (docs/INGRESOS.md).
+  Future<Map<String, dynamic>> ingresosHoy() =>
+      _get<Map<String, dynamic>>('/conductor/ingresos');
+
+  /// Su horario del día (`GET /conductor/horario`): el actual, los turnos
+  /// estándar, si ya eligió hoy, el pedido de cambio pendiente y su estado.
+  Future<Map<String, dynamic>> horario() =>
+      _get<Map<String, dynamic>>('/conductor/horario');
+
+  /// Elige su horario (`POST /conductor/horario`): un turno estándar
+  /// ([turno]) o uno personalizado ([horaInicio]–[horaFin], "HH:MM"). La
+  /// primera vez del día se aplica; después queda pendiente de aprobación.
+  /// Devuelve `aplicado`, `pendiente` o `sin_cambios`.
+  Future<String> elegirHorario({
+    int? turno,
+    String? horaInicio,
+    String? horaFin,
+    String? motivo,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/conductor/horario',
+        data: {
+          'turno': ?turno,
+          'hora_inicio': ?horaInicio,
+          'hora_fin': ?horaFin,
+          'motivo': ?motivo,
+        },
+      );
+      return response.data?['resultado']?.toString() ?? 'aplicado';
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Retira su pedido de cambio de horario (`DELETE /conductor/horario/pedido`).
+  Future<void> cancelarPedidoHorario() =>
+      _delete('/conductor/horario/pedido', const {});
+
   /// Alerta de pánico (`POST /conductor/panico`): la central recibe dónde
   /// está el conductor y, si lo hay, el servicio en curso. Ruta pendiente en
   /// el backend; el contrato está en docs/PANICO.md.

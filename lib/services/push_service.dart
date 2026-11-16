@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:taxivip_driver/providers/auth_providers.dart';
+import 'package:taxivip_driver/providers/horario_providers.dart';
 import 'package:taxivip_driver/providers/ofertas_providers.dart';
 import 'package:taxivip_driver/providers/servicios_providers.dart';
 import 'package:taxivip_driver/router.dart';
@@ -93,6 +94,7 @@ class PushService {
   /// avisa aquí con sonido y un aviso para ir a verla.
   void _alRecibir(RemoteMessage mensaje) {
     _refrescar();
+    final esHorario = mensaje.data['tipo'] == 'horario';
     unawaited(SystemSound.play(SystemSoundType.alert));
     unawaited(HapticFeedback.heavyImpact());
 
@@ -108,7 +110,10 @@ class PushService {
               notificacion?.body,
             ].whereType<String>().join('\n'),
           ),
-          action: SnackBarAction(label: 'Ver', onPressed: _irAServicios),
+          action: SnackBarAction(
+            label: 'Ver',
+            onPressed: esHorario ? _irAlInicio : _irAServicios,
+          ),
         ),
       );
   }
@@ -116,14 +121,22 @@ class PushService {
   /// Tocó la notificación (app en segundo plano o cerrada).
   void _alAbrir(RemoteMessage mensaje) {
     _refrescar();
-    _irAServicios();
+    // La central respondió su pedido de cambio de horario: está en el Inicio.
+    if (mensaje.data['tipo'] == 'horario') {
+      _irAlInicio();
+    } else {
+      _irAServicios();
+    }
   }
 
   void _refrescar() {
     _ref
       ..invalidate(misOfertasProvider)
-      ..invalidate(misServiciosProvider);
+      ..invalidate(misServiciosProvider)
+      ..invalidate(horarioHoyProvider);
   }
+
+  void _irAlInicio() => _ref.read(routerProvider).go('/home');
 
   // Las ofertas y los servicios asignados están en Servicios.
   void _irAServicios() => _ref.read(routerProvider).go('/services');

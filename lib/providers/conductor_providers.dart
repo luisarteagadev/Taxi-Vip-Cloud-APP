@@ -44,7 +44,7 @@ final FutureProvider<ConductorPerfil> currentConductorProvider =
       final row = await client
           .from('conductores')
           .select(
-            'id, habilitado, calificacion_promedio, '
+            'id, habilitado, calificacion_promedio, hora_inicio, hora_fin, '
             'usuarios(nombres, apellidos, dni, telefono, correo, foto_url), '
             'turnos(nombre, hora_inicio, hora_fin), '
             'vehiculos(placa, marca, modelo, anio, color, tipo, '

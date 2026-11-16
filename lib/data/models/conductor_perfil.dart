@@ -31,7 +31,17 @@ class ConductorPerfil {
       telefono: _texto(usuario?['telefono']),
       correo: _texto(usuario?['correo']),
       fotoUrl: _texto(usuario?['foto_url']),
-      turno: turno == null ? null : Turno.fromMap(turno),
+      // Un horario personalizado (de la central o elegido en la app)
+      // reemplaza al de su turno.
+      turno: row['hora_inicio'] != null && row['hora_fin'] != null
+          ? Turno(
+              nombre: 'Personalizado',
+              inicio: _hora(row['hora_inicio']),
+              fin: _hora(row['hora_fin']),
+            )
+          : turno == null
+          ? null
+          : Turno.fromMap(turno),
       habilitado: row['habilitado'] != false,
       calificacion: _toDouble(row['calificacion_promedio']),
       vehiculo: vehiculo == null ? null : VehiculoPerfil.fromMap(vehiculo),
