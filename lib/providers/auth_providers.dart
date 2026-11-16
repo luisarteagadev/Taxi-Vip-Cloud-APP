@@ -38,6 +38,45 @@ final accessGrantedProvider = Provider<ValueNotifier<bool>>((ref) {
   return notifier;
 });
 
+/// `true` si la contraseña la puso el administrador y todavía no la cambió
+/// (`usuarios.debe_cambiar_contrasena`, migración 40 del backend). El router
+/// lo escucha: mientras sea `true` solo se ve la pantalla para cambiarla.
+final mustChangePasswordProvider = Provider<ValueNotifier<bool>>((ref) {
+  final notifier = ValueNotifier(false);
+  final subscription = ref
+      .watch(supabaseClientProvider)
+      .auth
+      .onAuthStateChange
+      .listen((data) {
+        if (data.session == null) notifier.value = false;
+      });
+  ref.onDispose(() {
+    unawaited(subscription.cancel());
+    notifier.dispose();
+  });
+  return notifier;
+});
+
+/// Lee si la cuenta debe cambiar su contraseña. Si la columna aún no existe
+/// (migración 40 sin ejecutar) o falla, no se le exige.
+Future<void> checkMustChangePassword(
+  SupabaseClient client,
+  ValueNotifier<bool> mustChange,
+) async {
+  final userId = client.auth.currentUser?.id;
+  if (userId == null) return;
+  try {
+    final fila = await client
+        .from('usuarios')
+        .select('debe_cambiar_contrasena')
+        .eq('id', userId)
+        .maybeSingle();
+    mustChange.value = fila?['debe_cambiar_contrasena'] == true;
+  } on Object {
+    mustChange.value = false;
+  }
+}
+
 /// Verifica en `public.usuarios` que el usuario autenticado tenga un rol
 /// permitido ([allowedRolIds]) y la cuenta activa.
 /// Si no, cierra la sesión y lanza [AccessDeniedException] o
@@ -82,8 +121,29 @@ class AuthController extends AsyncNotifier<void> {
         email: email,
         password: password,
       );
+      await checkMustChangePassword(
+        client,
+        ref.read(mustChangePasswordProvider),
+      );
       await verifyConductorAccess(client, ref.read(accessGrantedProvider));
     });
+  }
+
+  /// Cambia la contraseña que puso el administrador por una propia. Devuelve
+  /// si se cambió (el error queda en [state]).
+  Future<bool> cambiarContrasenaInicial({
+    required String actual,
+    required String nueva,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref
+          .read(backendApiProvider)
+          .cambiarContrasena(actual: actual, nueva: nueva),
+    );
+    if (state.hasError) return false;
+    ref.read(mustChangePasswordProvider).value = false;
+    return true;
   }
 
   /// Pide el código de 6 dígitos para cambiar la contraseña (lo envía el

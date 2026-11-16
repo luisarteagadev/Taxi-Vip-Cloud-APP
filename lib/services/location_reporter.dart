@@ -11,9 +11,15 @@ import 'package:taxivip_driver/services/backend_api.dart';
 /// Cada cuánto se envía la ubicación del conductor al backend.
 const locationReportInterval = Duration(minutes: 1);
 
+/// Durante un viaje activo (desde que acepta hasta que termina): en un minuto
+/// el auto avanza unas cinco cuadras y el mapa "Ver mi taxi" del pasajero se
+/// veía atrasado (demo del 11-nov). El backend avisa con `viaje_activo`.
+const intervaloEnViaje = Duration(seconds: 10);
+
 /// Entre dos envíos pasa al menos esto: con la app abierta, el reloj de primer
 /// plano y el de segundo plano no mandan la misma ubicación dos veces.
 const _minimoEntreEnvios = Duration(seconds: 45);
+const _minimoEnViaje = Duration(seconds: 8);
 
 /// Envía la ubicación del conductor al backend (`conductores.ultima_lat` /
 /// `ultima_lng`) cada [locationReportInterval], con sesión de conductor.
@@ -54,6 +60,13 @@ class LocationReporter {
   /// plano: el primer envío (con la app abierta) lo dice.
   bool _enTurno = false;
 
+  /// Último `viaje_activo` del backend: con viaje, se envía cada
+  /// [intervaloEnViaje] en vez de cada [locationReportInterval].
+  bool _enViaje = false;
+
+  Duration get _intervalo =>
+      _enViaje ? intervaloEnViaje : locationReportInterval;
+
   bool _sending = false;
   DateTime? _ultimoEnvio;
 
@@ -76,7 +89,7 @@ class LocationReporter {
       if (_timer != null) return;
       unawaited(_reportarAhora());
       _timer = Timer.periodic(
-        locationReportInterval,
+        _intervalo,
         (_) => unawaited(_reportarAhora()),
       );
     } else {
@@ -94,7 +107,7 @@ class LocationReporter {
       if (!_accessGranted.value || !_enTurno) return; // cambió mientras tanto
       _segundoPlano =
           Geolocator.getPositionStream(
-            locationSettings: _ajustesSegundoPlano(),
+            locationSettings: _ajustesSegundoPlano(_intervalo),
           ).listen(
             (posicion) => unawaited(_enviar(posicion)),
             onError: (Object error) {
@@ -118,7 +131,7 @@ class LocationReporter {
     _segundoPlano = null;
   }
 
-  static LocationSettings _ajustesSegundoPlano() {
+  static LocationSettings _ajustesSegundoPlano(Duration intervalo) {
     if (defaultTargetPlatform != TargetPlatform.android) {
       return const LocationSettings(accuracy: LocationAccuracy.high);
     }
@@ -127,7 +140,7 @@ class LocationReporter {
     // tiene que tener la ubicación al día.
     return AndroidSettings(
       accuracy: LocationAccuracy.high,
-      intervalDuration: locationReportInterval,
+      intervalDuration: intervalo,
       foregroundNotificationConfig: const ForegroundNotificationConfig(
         notificationTitle: 'TaxiVIP Driver',
         notificationText:
@@ -153,19 +166,22 @@ class LocationReporter {
   Future<void> _enviar(Position posicion) async {
     final ahora = DateTime.now();
     final ultimo = _ultimoEnvio;
-    if (_sending ||
-        (ultimo != null && ahora.difference(ultimo) < _minimoEntreEnvios)) {
+    final minimo = _enViaje ? _minimoEnViaje : _minimoEntreEnvios;
+    if (_sending || (ultimo != null && ahora.difference(ultimo) < minimo)) {
       return;
     }
     _sending = true;
     try {
-      final enTurno = await _api.enviarUbicacion(
+      final respuesta = await _api.enviarUbicacion(
         lat: posicion.latitude,
         lng: posicion.longitude,
       );
       _ultimoEnvio = ahora;
+      if (respuesta.viajeActivo != _enViaje) {
+        _cambiarRitmo(respuesta.viajeActivo);
+      }
       // Un backend viejo no responde en_turno: se sigue enviando.
-      final nuevo = enTurno ?? true;
+      final nuevo = respuesta.enTurno ?? true;
       if (nuevo != _enTurno) {
         _enTurno = nuevo;
         _update();
@@ -175,6 +191,17 @@ class LocationReporter {
     } finally {
       _sending = false;
     }
+  }
+
+  /// Empezó o terminó un viaje: se rearman los envíos con el nuevo ritmo. El
+  /// de segundo plano solo se puede reiniciar con la app en pantalla (Android);
+  /// si está cerrada, sigue con el ritmo anterior hasta que la abra.
+  void _cambiarRitmo(bool enViaje) {
+    _enViaje = enViaje;
+    _timer?.cancel();
+    _timer = null;
+    if (_abierta) _detenerSegundoPlano();
+    _update();
   }
 
   void dispose() {

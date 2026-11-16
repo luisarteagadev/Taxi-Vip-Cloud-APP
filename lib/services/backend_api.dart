@@ -109,7 +109,10 @@ class BackendApi {
   ///
   /// Devuelve `en_turno`: si debe seguir enviándola en segundo plano (está en
   /// su turno o tiene un viaje activo). `null` si el backend no lo dice.
-  Future<bool?> enviarUbicacion({
+  /// `enTurno`: si debe seguir mandándola en segundo plano (null con un
+  /// backend viejo). `viajeActivo`: tiene un viaje en curso; entonces la manda
+  /// cada pocos segundos para que el mapa del pasajero no quede atrasado.
+  Future<({bool? enTurno, bool viajeActivo})> enviarUbicacion({
     required double lat,
     required double lng,
   }) async {
@@ -119,11 +122,21 @@ class BackendApi {
         data: {'lat': lat, 'lng': lng},
       );
       final enTurno = response.data?['en_turno'];
-      return enTurno is bool ? enTurno : null;
+      return (
+        enTurno: enTurno is bool ? enTurno : null,
+        viajeActivo: response.data?['viaje_activo'] == true,
+      );
     } on DioException catch (e) {
       throw _mapError(e);
     }
   }
+
+  /// Cambia la contraseña con sesión (`POST /auth/cambiar-contrasena`).
+  /// Obligatorio en el primer ingreso cuando la puso el administrador.
+  Future<void> cambiarContrasena({
+    required String actual,
+    required String nueva,
+  }) => _post('/auth/cambiar-contrasena', {'actual': actual, 'nueva': nueva});
 
   /// "¿Olvidaste tu contraseña?" (`POST /auth/recuperar`, sin sesión): manda
   /// un código de 6 dígitos al correo si tiene cuenta activa (responde lo

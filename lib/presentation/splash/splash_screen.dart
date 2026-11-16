@@ -27,6 +27,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     // Una sesión restaurada también debe pertenecer a un conductor.
     if (client.auth.currentSession != null) {
       try {
+        await checkMustChangePassword(
+          client,
+          ref.read(mustChangePasswordProvider),
+        );
         await verifyConductorAccess(client, ref.read(accessGrantedProvider));
         authorized = true;
       } on Object {

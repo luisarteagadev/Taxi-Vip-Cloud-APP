@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:taxivip_driver/presentation/auth/change_password_screen.dart';
 import 'package:taxivip_driver/presentation/auth/forgot_password_screen.dart';
 import 'package:taxivip_driver/presentation/auth/login_screen.dart';
 import 'package:taxivip_driver/presentation/earnings/earnings_screen.dart';
@@ -19,12 +20,17 @@ import 'package:taxivip_driver/providers/auth_providers.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = Supabase.instance.client.auth;
   final accessGranted = ref.read(accessGrantedProvider);
+  final mustChangePassword = ref.read(mustChangePasswordProvider);
   final refreshStream = _GoRouterRefreshStream(auth.onAuthStateChange);
   ref.onDispose(refreshStream.dispose);
 
   return GoRouter(
     initialLocation: '/splash',
-    refreshListenable: Listenable.merge([refreshStream, accessGranted]),
+    refreshListenable: Listenable.merge([
+      refreshStream,
+      accessGranted,
+      mustChangePassword,
+    ]),
     redirect: (context, state) {
       // Con sesión pero sin rol verificado todavía no se entra: evita que
       // un usuario sin rol de conductor vea el Home por un instante.
@@ -36,6 +42,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (isSplash) return null;
       if (!isAuthorized && !isAuthRoute) return '/login';
+      // Contraseña puesta por el administrador: primero se cambia.
+      const cambio = '/cambiar-contrasena';
+      if (isAuthorized && mustChangePassword.value) {
+        return state.matchedLocation == cambio ? null : cambio;
+      }
       if (isAuthorized && isAuthRoute) return '/home';
       return null;
     },
@@ -51,6 +62,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/forgot-password',
         builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/cambiar-contrasena',
+        builder: (context, state) => const ChangePasswordScreen(),
       ),
       GoRoute(
         path: '/home',
